@@ -302,3 +302,70 @@ input, select { background: #fffaf0; color: var(--ink2); border: 2px solid var(-
 .guide { background: var(--sea); }
 
 button, input, select, textarea { font-family: Nunito, system-ui, sans-serif; }
+
+/* ---------- home: name tag + "your dive" card ---------- */
+.kit { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.nametag { display: grid; align-content: start; gap: 0; background: #ff6b4a; border: 3px solid var(--ink2); border-radius: 10px; overflow: hidden;
+  transform: rotate(-1.5deg); box-shadow: 4px 4px 0 var(--ink2); }
+.nametag span { color: #fff6e0; font: 400 13px "Lilita One", sans-serif; text-transform: uppercase; letter-spacing: 1px; padding: 5px 10px 3px; text-align: center; }
+.nametag input { border: 0; border-top: 3px solid var(--ink2); border-radius: 0; background: #fffaf0; font: 400 24px "Permanent Marker", "Lilita One", cursive;
+  text-align: center; padding: 8px 6px 10px; min-height: 0; color: #1a2a6c; }
+.kitcard { position: relative; display: grid; gap: 2px; text-align: left; padding: 10px 14px; cursor: pointer;
+  background: #fffaf0 repeating-linear-gradient(transparent 0 21px, rgba(60, 100, 160, 0.13) 21px 22px); color: var(--ink2);
+  border: 3px dashed var(--ink2); border-radius: 8px; transform: rotate(0.6deg); }
+.kitcard:hover { background-color: #fff; transform: rotate(0deg); }
+.kitcard b { font: 400 20px "Lilita One", sans-serif; }
+.kitcard small { color: #6a4a22; font-weight: 700; }
+.kitcard em { position: absolute; right: 10px; top: 8px; font: 400 13px "Permanent Marker", cursive; color: #c2452d; transform: rotate(-4deg); }
+.homefoot { justify-content: space-between; }
+.btn.ghost { background: transparent; box-shadow: none; border-style: dashed; }
+@media (max-width: 700px) { .kit { grid-template-columns: 1fr; } .nametag { transform: none; } }
+
+/* ---------- end screen stars ---------- */
+.stars { display: flex; gap: 6px; align-items: center; font-size: 44px; line-height: 1; margin: -4px 0 2px; }
+.stars i { font-style: normal; color: rgba(43, 29, 16, 0.18); -webkit-text-stroke: 2px var(--ink2); }
+.stars i.on { color: #ffd23f; animation: starpop 0.45s cubic-bezier(.3, 1.8, .5, 1) both; animation-delay: var(--d); }
+.stars span { font: 400 18px "Permanent Marker", cursive; color: #c2452d; transform: rotate(-6deg); margin-left: 8px; }
+@keyframes starpop { from { transform: scale(0) rotate(-40deg); } to { transform: scale(1) rotate(0); } }
+.results .tm { font: 400 12px "Lilita One", sans-serif; background: var(--tc); color: #1c130a; border: 2px solid var(--ink2); border-radius: 4px; padding: 0 5px; }
+
+/* six divers fit in the HUD */
+#cards:has(.card:nth-child(5)) .card { flex-basis: 120px; font-size: 12px; }
+
+/* ---------- dark mode: the logbook at night ---------- */
+body.dark { --paper: #232a36; --paper2: #1b212b; --ink2: #f0e2c0; }
+body.dark .top { background: radial-gradient(120% 80% at 50% 0%, #10151d 0%, #07090d 60%); }
+body.dark .panel { background: #232a36 repeating-linear-gradient(transparent 0 27px, rgba(240, 226, 192, 0.05) 27px 28px); color: #f0e2c0;
+  border-color: #0a0d12; box-shadow: 7px 7px 0 rgba(0, 0, 0, 0.7); }
+body.dark .panel h2 { color: #1c130a; }
+body.dark .panel h2:first-child { border-color: #0a0d12; box-shadow: 3px 3px 0 #0a0d12; }
+body.dark .panel h2 small, body.dark .panel h3, body.dark .blurb, body.dark .note, body.dark .row > span, body.dark .lbl, body.dark .me label, body.dark .join label,
+body.dark .field, body.dark .rolename, body.dark .roomrow small, body.dark .roomrow span, body.dark .results th { color: #c9b58a !important; }
+body.dark .btn, body.dark .big { background: #2f3846; color: #f0e2c0; border-color: #0a0d12; box-shadow: 0 4px 0 #0a0d12; }
+body.dark .btn:hover, body.dark .big:hover { background: #3a4456; }
+body.dark .btn.go, body.dark .big.go { background: #d9553a; color: #1c0a04; }
+body.dark .big:nth-child(2) { background: #6b5a24; } body.dark .big:nth-child(3) { background: #2f5a48; } body.dark .big:nth-child(4) { background: #34426b; }
+body.dark .big small { color: #e8d8b4; }
+body.dark .btn.ghost { background: transparent; border-color: #f0e2c0; }
+body.dark .seg button { color: #f0e2c0; border-color: #f0e2c0; }
+body.dark .seg button[aria-pressed="true"] { background: #f0e2c0; color: #1c130a; }
+body.dark input, body.dark select { background: #161b23; color: #f0e2c0; border-color: #f0e2c0; }
+body.dark .slot, body.dark .roomrow, body.dark .helpbody .cols > div, body.dark .roles article { background: rgba(0, 0, 0, 0.25); color: #f0e2c0; border-color: #f0e2c0; }
+body.dark .kitcard { background: #1b212b repeating-linear-gradient(transparent 0 21px, rgba(240, 226, 192, 0.06) 21px 22px); color: #f0e2c0; border-color: #f0e2c0; }
+body.dark .kitcard small { color: #c9b58a; }
+body.dark .nametag { border-color: #0a0d12; box-shadow: 4px 4px 0 #0a0d12; }
+body.dark .nametag input { background: #f3e5c4; color: #1a2a6c; border-color: #0a0d12; }
+body.dark #scrLocal > .actions, body.dark #scrRoom > .actions, body.dark #scrCustom > .actions, body.dark #scrHelp > .actions, body.dark #scrSetup > .actions { background: #1b212b; border-color: #0a0d12; }
+body.dark #tip, body.dark .toast, body.dark #rotate { background: #232a36; color: #f0e2c0; border-color: #f0e2c0; }
+body.dark .stars i { color: rgba(240, 226, 192, 0.15); -webkit-text-stroke-color: #f0e2c0; }
+body.dark .stars i.on { color: #ffd23f; -webkit-text-stroke-color: #1c130a; }
+body.dark .results td { border-top-color: rgba(240, 226, 192, 0.2); }
+body.dark .guide { background: #07090d; }
+body.dark #frame { background: linear-gradient(160deg, #6b5226, #3a2a10 55%, #5a4320); }
+
+/* handwritten notes in the margins */
+.head p { font-family: "Permanent Marker", cursive; font-weight: 400; color: #e9d9b4; transform: rotate(-0.6deg); }
+.guide h2 { display: inline-block; background: var(--brass); color: #2b1d10; padding: 2px 12px 0; border: 3px solid #2b1d10; border-radius: 4px; transform: rotate(-1.5deg); box-shadow: 3px 3px 0 #000; }
+.guide h3 { font-family: "Lilita One", sans-serif; color: #ffd23f; }
+.guide p { color: #e9dcc0; }
+#scrSetup .row { align-items: start; }

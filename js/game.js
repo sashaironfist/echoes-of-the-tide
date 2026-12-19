@@ -85,6 +85,7 @@ class Diver {
       o2: CFG.o2Max, carry: 0, stranded: false, strandT: 0, cd: 0, bumpCd: 0, stun: 0, dropT: 0,
       tug: null, jet: 0, jdx: 0, jdy: 0, actPrev: false, anim: Math.random() * 9, bubbleT: 0, lowT: 0,
       ctx: { k: 'gadget' }, inp: { x: 0, y: 0, act: false }, goalKind: null,
+      power: null, boots: false, fallV: 0, lowSec: 0, downPrev: false,
     });
   }
   get cx() { return this.x + this.w / 2; }
@@ -107,10 +108,20 @@ function newMatch(settings, demo, opts = {}) {
     net: opts.net || null, netEv: opts.net === 'host' ? [] : null, me: null,
   };
   g.surf.fill(levelY(g.level));
-  settings.slots.forEach((s, i) => {
-    if (s.src === 'off') return;
-    g.players.push(new Diver(i, demo ? { ...s, src: 'bot' } : s, lv.spawns[i % lv.spawns.length]));
+  const mode = g.mode, size = mode.teams ? clamp(settings.teamSize | 0, 1, 3) : 0;
+  const slots = size ? fillTeams(settings.slots, size) : settings.slots.filter(s => s.src !== 'off');
+  // Spawns are mirrored: the left half's go to team 0 (and P1), the right half's to team 1.
+  const half = lv.W / 2, left = lv.spawns.filter(s => s.c < half), right = lv.spawns.filter(s => s.c >= half);
+  slots.forEach((s, i) => {
+    const team = size ? i % 2 : -1, k = size ? fl(i / 2) : i;
+    const spawn = size ? (team ? right : left)[k % 2] : lv.spawns[i % lv.spawns.length];
+    const p = new Diver(i, demo ? { ...s, src: 'bot' } : s, spawn);
+    p.team = team; if (size) p.color = COLORS[team ? [2, 4, 1][k] : [0, 5, 3][k]];
+    g.players.push(p);
   });
+  g.teamSize = size; g.teamScore = [0, 0];
+  g.totalTime = g.timeLeft; g.strands = 0;
+  g.chests = []; g.chestT = 18; g.airBubbles = []; g.bubbleT = 4; g.event = null; g.eventT = rnd(30, 40);
   g.pearlMax = CFG.pearlMax(g.players.length); g.pearlT = CFG.pearlInterval;
   if (g.net !== 'client') for (let i = 0; i < Math.ceil(g.pearlMax / 2); i++) spawnRandomPearl(g); // start sparse, fill over time
   g.mode.setup(g);
@@ -119,6 +130,7 @@ function newMatch(settings, demo, opts = {}) {
   g.flood = 0;
   g.floodRate = settings.flood ? (levelY(lv.startLevel) - T) / Math.max(30, g.timeLeft) * CFG.floodScale : 0;
   placeCreatures(g);
+  placeFloats(g);
   renderStatic(lv);
   return g;
 }
@@ -180,7 +192,7 @@ function context(g, p) {
   if (best) return { k: 'grab', t: best };
   if (g.mode.canBump && p.bumpCd <= 0) {
     for (const q of g.players) {
-      if (q !== p && !q.stranded && Math.abs(q.cx - p.cx) < 26 && Math.abs(q.cy - p.cy) < 24) return { k: 'bump', t: q };
+      if (rivals(g, p, q) && !q.stranded && Math.abs(q.cx - p.cx) < 26 && Math.abs(q.cy - p.cy) < 24) return { k: 'bump', t: q };
     }
   }
   return { k: 'gadget' };
@@ -214,6 +226,7 @@ function flipLever(g, lever, p) {
 
 function bump(g, p, q) {
   const d = sgn(q.cx - p.cx) || p.face;
+  if (hasPower(q, 'shield')) { p.bumpCd = CFG.bumpCd; sfx('deny'); floatText(g, q.cx, q.y - 14, 'Blocked!', '#bfe6ff'); return; }
   Object.assign(q, { vx: d * CFG.bumpForce, vy: -200, stun: CFG.stunTime, climbing: false, tug: null });
   p.bumpCd = CFG.bumpCd;
   if (q.carry > 0) { q.carry--; loosePearl(g, q.cx, q.cy - 6, d * 120, -160); }
@@ -223,6 +236,7 @@ function bump(g, p, q) {
 
 function doBank(g, p) {
   const n = p.carry; p.carry = 0; p.banked += n;
+  if (p.team >= 0) g.teamScore[p.team] += n;
   g.mode.onBank(g, p, n);
   sfx('bank');
   floatText(g, p.cx, p.y - 14, `+${n} banked`, p.color);
@@ -231,7 +245,8 @@ function doBank(g, p) {
 }
 
 function strand(g, p) {
-  p.stranded = true; p.strandT = 0; p.o2 = 0; p.climbing = false; p.tug = null;
+  p.stranded = true; p.strandT = 0; p.o2 = 0; p.climbing = false; p.tug = null; p.power = null; p.boots = false;
+  g.strands++;
   for (let i = 0; i < p.carry; i++) loosePearl(g, p.cx, p.cy, rnd(-90, 90), rnd(-120, -30));
   p.carry = 0;
   sfx('strand');
@@ -245,7 +260,7 @@ function revive(g, p, by) {
 }
 
 /* ---------- areas ---------- */
-const ventActive = (g, v) => (g.time + v.phase) % (CFG.ventOn + CFG.ventOff) < CFG.ventOn;
+const ventActive = (g, v) => surgeOn(g) || (g.time + v.phase) % (CFG.ventOn + CFG.ventOff) < CFG.ventOn;
 function ventAt(g, x, y) {
   for (const v of g.lv.vents) {
     if (x > v.c * T - 4 && x < v.c * T + T + 4 && y > v.top * T && y < (v.r + 1) * T && y > g.surf[v.c] - 4 && ventActive(g, v)) return v;
@@ -268,6 +283,7 @@ function tick(dt) {
     return;
   }
   updateWater(g, dt);
+  updateFloats(g, dt);
   updatePearls(g, dt);
   if (g.state === 'countdown') {
     g.countdown -= dt;
@@ -303,6 +319,9 @@ function tick(dt) {
   }
   updateHooks(g, dt);
   updateCreatures(g, dt);
+  updateChests(g, dt);
+  updateBubbles(g, dt);
+  updateEvents(g, dt);
   if (g.pearls.length < g.pearlMax && (g.pearlT -= dt) <= 0) { g.pearlT = CFG.pearlInterval; spawnRandomPearl(g); }
 
   const res = g.mode.check(g) || (g.timeLeft <= 0 ? g.mode.timeUp(g) : null);
@@ -311,7 +330,8 @@ function tick(dt) {
 
 function endMatch(g, res) {
   g.state = 'over'; g.result = res; g.restartT = 3;
-  if (!g.demo) { sfx(res.win || res.winner ? 'win' : 'lose'); onMatchOver(g); }
+  if (!g.demo) { g.stars = starsFor(g); g.newBest = g.stars > 0 && saveStars(g, g.stars); }
+  if (!g.demo) { sfx(res.win || res.winner || res.winTeam !== undefined ? 'win' : 'lose'); onMatchOver(g); }
 }
 
 function updateWater(g, dt) {
@@ -434,11 +454,13 @@ function updateDiver(g, p, dt) {
   // oxygen
   const bank = atBank(g, p);
   if (p.headUnder) p.o2 -= CFG.o2Drain * dt; else p.o2 += CFG.o2Air * dt;
-  if (vent) p.o2 += CFG.o2Vent * dt;
+  if (vent) p.o2 += CFG.o2Vent * (surgeOn(g) ? 2 : 1) * dt;
   if (bank) p.o2 += CFG.o2Bank * dt;
   if (inBell(g, p)) p.o2 += CFG.o2Vent * dt;
   p.o2 = Math.min(p.o2, CFG.o2Max);
-  if (p.headUnder && p.o2 < 25 && p.local && (p.lowT -= dt) <= 0) { p.lowT = 0.6; sfx('low'); }
+  if (p.headUnder && p.o2 < 25 && p.local) { const sec = Math.ceil(p.o2 / CFG.o2Drain); if (sec !== p.lowSec) { p.lowSec = sec; sfx('low'); } } else p.lowSec = 0;
+  updatePowers(g, p, dt);
+  checkStomp(g, p, p.fallV || 0);
   if (p.o2 <= 0) { strand(g, p); return; }
   if (p.carry && (bank || vent)) doBank(g, p);
 
@@ -462,6 +484,8 @@ function updateDiver(g, p, dt) {
 function moveDiver(g, p, dt) {
   const s = g.surf[colAt(p.cx)];
   const inp = p.inp;
+  bootsInput(g, p);
+  const fast = hasPower(p, 'turbo') ? 1.4 : 1;
   if (p.stun > 0) { p.stun -= dt; inp.x = 0; inp.y = 0; inp.act = false; }
   if (inp.x) p.face = sgn(inp.x);
 
@@ -485,8 +509,12 @@ function moveDiver(g, p, dt) {
   } else if (p.climbing) {
     p.vx = 0; p.vy = inp.y * CFG.climb;
     if (inp.x && Math.abs(inp.y) < 0.5) { p.climbing = false; p.vx = inp.x * CFG.walk * 0.8; }
+  } else if (p.inWater && p.boots) { // heavy boots: walk the bottom like dry land, just slower
+    p.vy = Math.min(p.vy + CFG.gravity * 0.45 * dt, 170);
+    p.vx = appr(p.vx, inp.x * CFG.walk * 0.75 * fast, CFG.accel * 0.6 * dt);
+    if (inp.y < -0.5 && p.onGround) { p.vy = -CFG.jumpV * 0.55; p.onGround = false; }
   } else if (p.inWater) {
-    const m = 1 - CFG.carrySlow * Math.min(p.carry, 5);
+    const m = (1 - CFG.carrySlow * Math.min(p.carry, 5)) * fast;
     const tx = inp.x * CFG.swim * m;
     let ty = inp.y * CFG.swim * m;
     if (!inp.y) ty = p.cy - s < 8 ? -(p.cy - s - 2) * 8 : CFG.sink; // float at the surface, sink below it
@@ -496,7 +524,7 @@ function moveDiver(g, p, dt) {
     if (vent) p.vy -= CFG.ventLift * dt;
   } else {
     p.vy = Math.min(p.vy + CFG.gravity * dt, CFG.maxFall);
-    p.vx = appr(p.vx, inp.x * CFG.walk, (p.onGround ? CFG.accel : CFG.airAccel) * dt);
+    p.vx = appr(p.vx, inp.x * CFG.walk * fast * (p.boots ? 0.8 : 1), (p.onGround ? CFG.accel : CFG.airAccel) * dt);
     if (inp.y < -0.5 && (p.onGround || p.coyote > 0)) {
       p.vy = -CFG.jumpV; p.onGround = false; p.coyote = 0;
       if (p.local) sfx('jump');
@@ -511,10 +539,13 @@ function moveDiver(g, p, dt) {
     for (let c = c0; c <= c1; c++) if (solidAt(c, fr)) ow = false;
     if (ow) p.dropT = 0.22;
   }
-  const r = moveBody(p, p.vx * dt, p.vy * dt, !p.climbing && p.dropT <= 0);
+  p.fallV = p.vy;
+  const prevBottom = p.y + p.h;
+  const r = moveBody(p, (p.vx + (p.climbing ? 0 : eventPush(g, p))) * dt, p.vy * dt, !p.climbing && p.dropT <= 0);
   if (r.hx && p.tug) p.tug.t = Math.min(p.tug.t, 0.05);
   if (r.hy) p.vy = 0;
   p.onGround = r.ground;
+  floatCollide(g, p, prevBottom);
   if (p.onGround) p.coyote = 0.08; else p.coyote -= dt;
   return vent;
 }

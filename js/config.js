@@ -86,7 +86,7 @@ function resolveDifficulty(name, custom) {
 }
 function applyDifficulty(over) { Object.assign(CFG, CFG_BASE, over || {}); }
 
-const COLORS = ['#ff7a59', '#ffd23f', '#3ddc97', '#c77dff'];
+const COLORS = ['#ff7a59', '#ffd23f', '#3ddc97', '#c77dff', '#5fd3f3', '#ff8fb1'];
 const CHANNEL_COLORS = { 1: '#f6c945', 2: '#5fd3f3', 3: '#ff8fb1' };
 
 const fl = Math.floor;

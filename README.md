@@ -22,9 +22,13 @@ Run `sh stamp.sh` before pushing. It adds a fresh `?v=` stamp to the script and 
 
 ## Ways to play
 
-- **Solo dive:** you alone in co-op, with a smaller quota.
-- **Solo vs bots:** versus against three bots.
-- **Same screen:** 2–4 players sharing a keyboard and gamepads; any seat can be a bot.
+- **Dive alone:** you alone in co-op, with a smaller quota.
+- **Race the bots:** free-for-all against three bots, or 1 v 1, 2 v 2 or 3 v 3 with bots on both sides (pick it under *Your dive*).
+- **Couch dive:** 2–4 players sharing a keyboard and gamepads; any seat can be a bot.
+
+Every mode menu offers **Co-op, Free-for-all, 1 v 1, 2 v 2 and 3 v 3**. Team formats always field full teams: missing players are bots, so 3 v 3 works with one person.
+
+The home screen only has your name tag, a card summing up your dive (click it to change gadget, difficulty, wreck, bot race format and switches), the four ways to play, the guide, and a **Lights off** button for dark mode.
 - **Online:** host a **public** room (listed for everyone under Online) or a **private** room (join only with its 5-letter code or invite link, `?room=CODE`). Up to 4 people per room; the host can fill empty seats with bots.
 
 Online play is peer-to-peer over WebRTC using [Trystero](https://github.com/dmotz/trystero), which finds other players through public Nostr relays, so no game server is needed and it runs straight from GitHub Pages. The host's browser runs the match: guests send inputs, the host sends back snapshots 20 times a second, and each guest predicts its own diver locally so controls stay responsive. If a guest leaves mid-match a bot takes over their diver; if the host leaves, the room closes. Some strict corporate or school networks block WebRTC.
@@ -44,8 +48,11 @@ Each dungeon has its own look, and its own creatures when Creatures is on:
 
 The Drowned Nave and The Twin Cisterns keep the classic rectangular room. All are mirrored left to right, so versus is fair. The menu background shows whichever dungeon is picked.
 
-## Extras
+## Switches
 
+- **Treasure chests** (on by default): a chest washes in every ~26 s. First to touch it gets 10 seconds of iron lungs (no air loss), turbo fins, a pearl magnet, a bubble shield (can't be bumped or stomped), or two free pearls.
+- **Heavy boots:** tap down twice to put them on and walk the bottom instead of floating; tap twice again to take them off.
+- **Map events:** about every 40 s: vent surge, pearl shower, riptide, or the tide slipping. The galleon lurches and the volcano rumbles.
 - **Creatures:** touching one stuns you, costs air and knocks a carried pearl loose. Difficulty sets how many there are and how fast they move.
 - **Rising flood:** the water keeps creeping up on top of the tide, in every dungeon. Slow on Easy, faster on Hard, or set *Rising flood speed* in Custom (1 means the dungeon is full just as time runs out).
 
@@ -59,7 +66,11 @@ On a phone the game uses a slim HUD and big touch controls: a thumb pad (slide f
 - **Oxygen and banking:** air drains while your helmet is underwater. Refill by surfacing, standing on a dry ledge, or sitting in an active air vent. Pearls count only once banked, at a shell shrine or an active vent. If you run dry, you drop everything you carry.
 - **Pearls:** swim or walk into a pearl to collect it (the action button also grabs one within reach).
 - **Co-op:** reach the team quota (6 + 4 per diver) before time runs out. A diver who runs dry floats until a teammate touches them or harpoons them. If everyone runs dry, the dive fails.
-- **Versus:** the first diver to bank 5 pearls wins. Bump rivals to knock a pearl loose, or flip levers to shut gates on them.
+- **Free-for-all:** the first diver to bank 5 pearls wins. Bump rivals to knock a pearl loose, or flip levers to shut gates on them.
+- **Teams (1 v 1, 2 v 2, 3 v 3):** two sides with one pot each, first to 5 / 8 / 10. Teammates can't bump each other.
+- **Head-stomp:** in any rival mode, landing on someone stuns them and steals a pearl they're carrying.
+- **Always on:** crates float on the water in every map (stepping stones that rise and fall with the tide); big air bubbles drift up from the deep and refill 35% air when caught; under 25% air a countdown of seconds left shows over your diver.
+- **Stars:** up to 3 per dive. Co-op: win, with 30% of the time left, nobody ran dry. Rivals: win, by 2+, with 30% of the time left. Your best per wreck shows next to its name.
 - **Match length:** 3, 4 or 5 minutes.
 
 ## Controls
@@ -111,9 +122,10 @@ Each system is a registry you can add to without touching the rest:
 |---|---|---|
 | `js/config.js` | All tuning numbers, difficulty presets, custom-rule ranges | Add a preset to `DIFFICULTIES` or a field to `CUSTOM_FIELDS` |
 | `js/levels.js` | ASCII dungeon maps (legend at top of file) | Push a new map onto `LEVELS`; the lobby lists it |
+| `js/features.js` | Teams, head-stomp, chests and power-ups, air bubbles, floating crates, heavy boots, map events, stars | Add to `POWERS`, `MAP_EVENTS`/`EVENT_SETS` |
 | `js/creatures.js` | Creatures and which dungeon has which | Add to `CREATURES` and `CREATURE_SETS` |
 | `js/roles.js` | Roles and gadgets (`use` and `bot` hooks) | Add an entry to `ROLES` |
-| `js/modes.js` | Game modes (`setup`, `check`, `timeUp`, `status`) | Add an entry to `MODES` |
+| `js/modes.js` | Game modes (`setup`, `check`, `timeUp`, `status`) and the formats menus offer | Add an entry to `MODES`, then to `FORMATS` |
 | `js/input.js` | Keyboard schemes, gamepads, touch, remote players | Add a source to `SOURCES`/`makeCtrl` |
 | `js/net.js` | Online rooms, public room list, snapshots and prediction | Add fields to `hostSnapshot`/`applySnap` |
 | `js/audio.js` | Synthesized sound effects | Add to `SFX` |

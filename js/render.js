@@ -266,6 +266,7 @@ function render() {
   for (const h of g.hooks) drawHook(h);
   for (const b of g.bells) drawBell(g, b);
   drawCreatures(g);
+  drawFeatures(g);
   for (const h of lv.breaches) drawBreach(g, h);
   for (const p of g.players) { if (p.jet > 0 || p.netJet) drawJet(p); drawDiver(g, p); }
   drawParts(g);
@@ -283,6 +284,7 @@ function render() {
   for (let i = 0; i < pts.length; i += 2) i ? ctx.lineTo(pts[i], pts[i + 1]) : ctx.moveTo(pts[i], pts[i + 1]);
   ctx.strokeStyle = lv.theme.edge; ctx.lineWidth = 1.5; ctx.stroke();
   for (const p of g.players) drawTag(g, p);
+  for (const p of g.players) drawDiverExtras(g, p);
   drawTexts(g);
   drawBanner(g);
 }
@@ -335,9 +337,29 @@ function drawZones(g) {
   }
 }
 
-function label(txt, x, y, col = 'rgba(230,250,245,0.75)') {
-  ctx.font = '600 10px "Lilita One", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = col; ctx.fillText(txt, x, y);
+/* Text with a thick ink outline, like it was lettered with a marker. */
+function inkText(txt, x, y, size, fill, ink = '#1c130a', w = 3) {
+  ctx.font = `${size}px "Lilita One", sans-serif`;
+  ctx.lineJoin = 'round'; ctx.lineWidth = w; ctx.strokeStyle = ink; ctx.strokeText(txt, x, y);
+  ctx.fillStyle = fill; ctx.fillText(txt, x, y);
+}
+/* Map labels: a scrap of paper tag, slightly crooked (each one leans its own way). */
+function label(txt, x, y, col) {
+  ctx.font = '10px "Lilita One", sans-serif';
+  const w = ctx.measureText(txt).width + 8, tilt = ((x * 7 + y * 3) % 5 - 2) * 0.02;
+  ctx.save(); ctx.translate(x, y - 4); ctx.rotate(tilt);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(-w / 2 + 1.5, -6.5, w, 12);
+  ctx.fillStyle = '#f3e5c4'; ctx.fillRect(-w / 2, -8, w, 12);
+  ctx.strokeStyle = '#2b1d10'; ctx.lineWidth = 1; ctx.strokeRect(-w / 2, -8, w, 12);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = col && !col.startsWith('rgba(230') ? shade(col) : '#2b1d10'; ctx.fillText(txt, 0, -1.5);
+  ctx.restore(); ctx.textBaseline = 'alphabetic';
+}
+// Dark enough to read on cream paper.
+function shade(col) {
+  const m = /^#([0-9a-f]{6})$/i.exec(col); if (!m) return '#2b1d10';
+  const n = parseInt(m[1], 16), k = 0.55;
+  return `rgb(${((n >> 16) & 255) * k | 0},${((n >> 8) & 255) * k | 0},${(n & 255) * k | 0})`;
 }
 
 function drawBank(g, b) {
@@ -465,8 +487,8 @@ function drawDiver(g, p) {
 
 function drawTag(g, p) {
   const x = p.cx, y = p.y - 7;
-  ctx.font = '700 10px "Lilita One", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = p.color; ctx.fillText(p.name, x, y - 5);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  inkText(p.name, x, y - 5, 11, p.color, '#1c130a', 2.5);
   if (p.o2 < CFG.o2Max && !p.stranded) {
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x - 12, y - 2, 24, 3.5);
     ctx.fillStyle = p.o2 < 25 ? (Math.sin(g.time * 14) > 0 ? '#ff5d5d' : '#ffb3a1') : p.o2 < 50 ? '#ffd23f' : '#7cf0de';
@@ -474,7 +496,7 @@ function drawTag(g, p) {
   }
   if (!p.bot && !p.stranded && p.ctx.k !== 'gadget') {
     const t = { lever: 'Flip', grab: 'Grab', bump: 'Bump' }[p.ctx.k];
-    ctx.font = '600 9px "Lilita One", sans-serif'; ctx.fillStyle = '#ffffff'; ctx.fillText(t, x, y - 16);
+    inkText(t, x, y - 17, 10, '#ffffff', '#1c130a', 2.5);
   }
 }
 
@@ -488,11 +510,10 @@ function drawParts(g) {
 }
 
 function drawTexts(g) {
-  ctx.font = '700 11px "Lilita One", sans-serif'; ctx.textAlign = 'center';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   for (const t of g.texts) {
     ctx.globalAlpha = Math.min(1, t.t * 1.5);
-    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillText(t.txt, t.x + 1, t.y + 1);
-    ctx.fillStyle = t.color; ctx.fillText(t.txt, t.x, t.y);
+    inkText(t.txt, t.x, t.y, 12, t.color, '#1c130a', 3);
   }
   ctx.globalAlpha = 1;
 }
@@ -503,14 +524,26 @@ function drawBanner(g) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (g.state === 'countdown') {
     const n = Math.ceil(g.countdown), f = g.countdown % 1;
-    ctx.font = '700 72px "Lilita One", sans-serif';
-    ctx.globalAlpha = 0.4 + f * 0.6; ctx.fillStyle = '#f2fbf8'; ctx.fillText(String(n), cx, cy); ctx.globalAlpha = 1;
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate((n % 2 ? -1 : 1) * 0.06); ctx.scale(1 + f * 0.25, 1 + f * 0.25);
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.font = '84px "Lilita One", sans-serif'; ctx.fillText(String(n), 6, 7);
+    inkText(String(n), 0, 0, 84, ['#ff6b4a', '#ffd23f', '#3ddc97'][n - 1] || '#f3e5c4', '#1c130a', 8);
+    ctx.restore();
     return;
   }
   const b = g.banner; if (!b) return;
-  ctx.globalAlpha = Math.min(1, b.t * 2);
-  ctx.font = '700 38px "Lilita One", sans-serif'; ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillText(b.txt, cx + 2, cy + 2);
-  ctx.fillStyle = '#f2fbf8'; ctx.fillText(b.txt, cx, cy);
-  if (b.sub) { ctx.font = '600 15px "Lilita One", sans-serif'; ctx.fillStyle = '#bffcf2'; ctx.fillText(b.sub, cx, cy + 32); }
-  ctx.globalAlpha = 1;
+  // a paper banner slapped across the screen, crooked, with a hard shadow
+  const pop = Math.min(1, (2.2 - b.t) * 8), a = Math.min(1, b.t * 2);
+  ctx.save(); ctx.globalAlpha = a; ctx.translate(cx, cy); ctx.rotate(-0.035); ctx.scale(0.7 + pop * 0.3, 0.7 + pop * 0.3);
+  ctx.font = '36px "Lilita One", sans-serif';
+  let w = ctx.measureText(b.txt).width;
+  if (b.sub) { ctx.font = '15px Nunito, sans-serif'; w = Math.max(w, ctx.measureText(b.sub).width); }
+  const bw = w + 48, bh = b.sub ? 74 : 52;
+  ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(-bw / 2 + 7, -30 + 7, bw, bh);
+  ctx.fillStyle = '#f3e5c4'; ctx.fillRect(-bw / 2, -30, bw, bh);
+  ctx.strokeStyle = '#2b1d10'; ctx.lineWidth = 3; ctx.strokeRect(-bw / 2, -30, bw, bh);
+  ctx.fillStyle = '#ff6b4a'; ctx.fillRect(-bw / 2 + 3, -27, 8, bh - 6);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '36px "Lilita One", sans-serif'; ctx.fillStyle = '#2b1d10'; ctx.fillText(b.txt, 4, -5);
+  if (b.sub) { ctx.font = '800 15px Nunito, sans-serif'; ctx.fillStyle = '#6a4a22'; ctx.fillText(b.sub, 4, 24); }
+  ctx.restore();
 }

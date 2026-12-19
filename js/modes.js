@@ -45,4 +45,41 @@ const MODES = {
       return { label: `First to ${g.target}`, value: `Lead ${best}`, pct: best / g.target };
     },
   },
+
+  // Two sides, banking into one team pot. 1v1 is just teams of one.
+  teams: {
+    name: 'Teams', hidden: true,
+    blurb: 'Two sides, one pot each. Stomp the other team, steal their pearls, and cover your teammates.',
+    canBump: true, respawn: true, teams: true,
+    setup(g) { g.target = Math.round(CFG.versusTarget * (1 + 0.5 * (g.teamSize - 1))); },
+    onBank() {},
+    check(g) {
+      const t = g.teamScore.findIndex(v => v >= g.target);
+      if (t >= 0) return teamResult(g, t, `Banked ${g.target} first.`);
+    },
+    timeUp(g) {
+      const [a, b] = g.teamScore;
+      if (a === b) return { title: 'Tie!', sub: `${a} each when the clock ran out.` };
+      return teamResult(g, a > b ? 0 : 1, `Ahead ${Math.max(a, b)} to ${Math.min(a, b)} at the whistle.`);
+    },
+    status(g) {
+      const [a, b] = g.teamScore;
+      return { label: `First to ${g.target}`, value: g.teamSize === 1 ? `${a} – ${b}` : `Coral ${a} · Kelp ${b}`, pct: Math.max(a, b) / g.target };
+    },
+  },
 };
+function teamResult(g, t, sub) {
+  const side = g.players.filter(p => p.team === t);
+  const title = g.teamSize === 1 ? `${side[0].name} wins!` : `${TEAM_NAMES[t]} wins!`;
+  return { winTeam: t, winner: g.teamSize === 1 ? side[0] : null, title, sub };
+}
+
+/* What the menus offer. Each maps to a mode plus a team size. */
+const FORMATS = {
+  coop: { t: 'Co-op', mode: 'coop' },
+  versus: { t: 'Free-for-all', mode: 'versus' },
+  '1v1': { t: '1 v 1', mode: 'teams', size: 1 },
+  '2v2': { t: '2 v 2', mode: 'teams', size: 2 },
+  '3v3': { t: '3 v 3', mode: 'teams', size: 3 },
+};
+const formatOf = f => FORMATS[f] || FORMATS.coop;

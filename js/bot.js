@@ -134,7 +134,7 @@ class Bot {
         for (const q of g.players) if (q !== p && q.stranded) consider(colAt(q.cx), clamp(fl(q.cy / T), 0, H - 1), 'rescue', D(colAt(q.cx), clamp(fl(q.cy / T), 0, H - 1)) - 15, q);
       } else {
         for (const q of g.players) {
-          if (q === p || q.stranded || !q.carry) continue;
+          if (!rivals(g, p, q) || q.stranded || !q.carry) continue;
           const d = D(colAt(q.cx), clamp(fl(q.cy / T), 0, H - 1));
           if (d >= 0 && d < 8) consider(colAt(q.cx), fl(q.cy / T), 'rival', d - 3, q);
         }

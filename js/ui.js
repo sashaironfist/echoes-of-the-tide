@@ -10,6 +10,7 @@
   /* ---------- settings ---------- */
   const DEFAULTS = {
     name: '', role: 'pump', mode: 'coop', minutes: 4, level: LEVELS[0].id, diff: 'normal', custom: customDefaults(), flood: false, creatures: false,
+    chests: true, boots: false, events: false, botFormat: 'versus', dark: false,
     slots: [
       { src: coarse ? 'touch' : 'kb1', role: 'pump' }, { src: 'kb2', role: 'anchor' },
       { src: 'bot', role: 'harpoon' }, { src: 'off', role: 'pump' },
@@ -23,6 +24,8 @@
         const out = { ...DEFAULTS, ...s, custom: { ...customDefaults(), ...(s.custom || {}) } };
         if (!DIFFICULTIES[out.diff]) out.diff = 'normal';
         if (!ROLES[out.role]) out.role = 'pump';
+        if (!FORMATS[out.mode]) out.mode = 'coop';
+        if (!FORMATS[out.botFormat] || out.botFormat === 'coop') out.botFormat = 'versus';
         out.slots.forEach(sl => { if (!ROLES[sl.role]) sl.role = 'pump'; });
         return out;
       }
@@ -55,6 +58,9 @@
   const EXTRAS = [
     { k: 'creatures', t: 'Creatures', tip: 'Each dungeon gets its own creatures: crabs, jellyfish, eels, magma crabs, and pirates with swords and guns on the galleon. A touch stuns you, costs air and knocks a pearl loose. Difficulty sets how many and how fast.' },
     { k: 'flood', t: 'Rising flood', tip: 'The water never stops creeping up, on top of the tide. Slow on Easy, faster on Hard (Custom: Rising flood speed). Banks drown too, so air gets scarce late in the dive.' },
+    { k: 'chests', t: 'Treasure chests', tip: 'Every so often a chest washes in. First to touch it gets 10 seconds of something good: no air loss, turbo fins, a pearl magnet, a bubble shield, or two free pearls.' },
+    { k: 'boots', t: 'Heavy boots', tip: 'Tap down twice to strap on heavy boots: you sink and walk along the bottom instead of floating. Slower, but you can reach the deep pearls fast. Tap down twice again to take them off.' },
+    { k: 'events', t: 'Map events', tip: 'About every 40 seconds something happens: a vent surge, a pearl shower, a riptide, the tide slipping. The galleon lurches and the volcano rumbles.' },
   ];
   function extras(el, cur, on, disabled) {
     el.innerHTML = EXTRAS.map(x => `<button type="button" data-k="${x.k}" aria-pressed="${!!cur[x.k]}" data-tip="${esc(x.tip)}"${disabled ? ' disabled' : ''}>${cur[x.k] ? '✓ ' : ''}${esc(x.t)}</button>`).join('');
@@ -78,7 +84,11 @@
     el.innerHTML = opts.map(o => `<button type="button" data-v="${esc(o.v)}" aria-pressed="${String(o.v) === String(cur)}"${o.tip ? ` data-tip="${esc(o.tip)}"` : ''}${disabled ? ' disabled' : ''}>${esc(o.t)}</button>`).join('');
     el.onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) on(b.dataset.v); };
   }
-  const MODE_OPTS = () => Object.entries(MODES).map(([v, m]) => ({ v, t: m.name }));
+  const MODE_OPTS = () => Object.entries(FORMATS).map(([v, f]) => ({ v, t: f.t, tip: MODES[f.mode].blurb }));
+  const BOT_OPTS = () => Object.entries(FORMATS).filter(([v]) => v !== 'coop').map(([v, f]) => ({ v, t: f.t }));
+  const fmtSettings = f => { const x = formatOf(f); return { mode: x.mode, teamSize: x.size || 0 }; };
+  const fmtBlurb = f => f === '1v1' ? 'Just you and one rival. Stomp them, shove them, out-bank them.'
+    : f === '2v2' || f === '3v3' ? `Two teams of ${f[0]}. Empty spots get bots. ${MODES.teams.blurb}` : MODES[formatOf(f).mode].blurb;
   const LEN_OPTS = [3, 4, 5].map(v => ({ v, t: `${v} min` }));
   const LEVEL_OPTS = () => LEVELS.map(l => ({ v: l.id, t: l.name }));
   function toast(msg) {
@@ -92,22 +102,45 @@
   }
   function go(name) {
     screen = name;
-    for (const s of ['Home', 'Local', 'Online', 'Room', 'Custom', 'Help']) show(`scr${s}`, s.toLowerCase() === name);
+    for (const s of ['Home', 'Setup', 'Local', 'Online', 'Room', 'Custom', 'Help']) show(`scr${s}`, s.toLowerCase() === name);
     $('lobby').scrollTop = 0;
     show('lobby', true);
     draw();
   }
 
   /* ---------- screens ---------- */
+  const levelName = id => (LEVELS.find(l => l.id === id) || LEVELS[0]).name;
+  function starStr(id) {
+    const st = loadStars(), c = st[`${id}|coop`] || 0, v = st[`${id}|rival`] || 0;
+    return c || v ? ` ${'★'.repeat(Math.max(c, v))}` : '';
+  }
   function drawHome() {
     $('nameIn').value = S.name;
-    seg($('roleSeg'), roleIds.map(r => ({ v: r, t: ROLES[r].name, tip: roleTip(r) })), S.role, v => { S.role = v; save(); drawHome(); });
-    seg($('diffSeg'), DIFF_OPTS(), S.diff, v => pickDiff(v, 'home'));
-    seg($('hLevelSeg'), LEVEL_OPTS(), S.level, v => { S.level = v; save(); drawHome(); });
+    const on = EXTRAS.filter(x => S[x.k]).map(x => x.t.toLowerCase());
+    $('kitSum').textContent = `${ROLES[S.role].name} · ${DIFFICULTIES[S.diff].name} · ${levelName(S.level)}`;
+    $('kitSub').textContent = on.length ? on.join(', ') : 'no switches on';
+    $('botsSub').textContent = S.botFormat === 'versus' ? 'Three greedy robots want your pearls' : `${FORMATS[S.botFormat].t} with bots`;
+    previewLevel(S.level);
+  }
+  function drawSetup() {
+    seg($('roleSeg'), roleIds.map(r => ({ v: r, t: ROLES[r].name, tip: roleTip(r) })), S.role, v => { S.role = v; save(); drawSetup(); });
+    seg($('diffSeg'), DIFF_OPTS(), S.diff, v => pickDiff(v, 'setup'));
+    seg($('hLevelSeg'), LEVELS.map(l => ({ v: l.id, t: l.name + starStr(l.id) })), S.level, v => { S.level = v; save(); drawSetup(); });
+    seg($('botFmtSeg'), BOT_OPTS(), S.botFormat, v => { S.botFormat = v; save(); drawSetup(); });
     extras($('hExtras'), S, toggleExtra);
     previewLevel(S.level);
     $('diffBlurb').textContent = S.diff === 'custom' ? customSummary(S.custom) : DIFFICULTIES[S.diff].blurb;
   }
+  $('kitBtn').onclick = () => go('setup');
+  $('setupDone').onclick = () => go('home');
+  function setDark(on) {
+    S.dark = on; save();
+    document.body.classList.toggle('dark', on);
+    $('darkBtn').setAttribute('aria-pressed', String(on));
+    $('darkBtn').textContent = on ? 'Lights on' : 'Lights off';
+  }
+  $('darkBtn').onclick = () => setDark(!S.dark);
+  setDark(!!S.dark);
   function drawCustom() {
     const r = resolveDifficulty('custom', S.custom);
     $('customFields').innerHTML = CUSTOM_FIELDS.map(f => `
@@ -133,7 +166,7 @@
     previewLevel(S.level);
     seg($('lDiffSeg'), DIFF_OPTS(), S.diff, v => pickDiff(v, 'local'));
     extras($('lExtras'), S, toggleExtra);
-    $('modeBlurb').textContent = MODES[S.mode].blurb;
+    $('modeBlurb').textContent = fmtBlurb(S.mode);
     $('slots').innerHTML = S.slots.map((s, i) => `
       <div class="slot${s.src === 'off' ? ' off' : ''}" style="--pc:${COLORS[i]}">
         <b>P${i + 1}</b>
@@ -146,10 +179,13 @@
     const keys = S.slots.filter(s => !['off', 'bot'].includes(s.src)).map(s => s.src);
     const dup = keys.find((k, i) => keys.indexOf(k) !== i);
     const needTwo = S.mode === 'versus' && n < 2;
+    const teamN = FORMATS[S.mode].size ? FORMATS[S.mode].size * 2 : 0;
     $('startBtn').disabled = n < 1 || needTwo;
     $('lobbyNote').textContent = n < 1 ? 'Fill at least one seat.'
       : needTwo ? 'Versus needs two divers: set a seat to Bot.'
       : dup ? 'Two players share one control scheme: they will move together.'
+      : teamN && n > teamN ? `${FORMATS[S.mode].t} uses ${teamN} divers: the first ${teamN} seats play.`
+      : teamN && n < teamN ? `${n} of you, plus ${teamN - n} bot${teamN - n > 1 ? 's' : ''} to even it out.`
       : `${n} diver${n > 1 ? 's' : ''} ready.`;
   }
   $('slots').addEventListener('change', e => {
@@ -162,7 +198,7 @@
     $('roomList').innerHTML = !NET.lobby ? '<p class="note">Connecting to the room list…</p>'
       : list.length ? list.map(r => `
         <div class="roomrow">
-          <div><b>${esc(r.name)}</b><small>${esc(MODES[r.mode].name)} · ${esc(DIFFICULTIES[r.diff].name)} · ${esc((LEVELS.find(l => l.id === r.level) || LEVELS[0]).name)} · ${r.minutes} min</small></div>
+          <div><b>${esc(r.name)}</b><small>${esc(formatOf(r.mode).t)} · ${esc(DIFFICULTIES[r.diff].name)} · ${esc((LEVELS.find(l => l.id === r.level) || LEVELS[0]).name)} · ${r.minutes} min</small></div>
           <span>${r.people} in · ${r.started ? 'mid-dive' : `${r.open} open`}</span>
           <button class="btn" type="button" data-code="${esc(r.code)}"${r.started || !r.open ? ' disabled' : ''}>Join</button>
         </div>`).join('')
@@ -198,6 +234,7 @@
     }).join('');
     const filled = NET.seats.filter(s => s.kind !== 'off').length;
     const canStart = host && !NET.started && filled >= (st.mode === 'versus' ? 2 : 1);
+    $('rModeBlurb') && ($('rModeBlurb').textContent = fmtBlurb(st.mode));
     $('roomStart').classList.toggle('hide', !host);
     $('roomStart').disabled = !canStart;
     $('roomNote').textContent = !NET.room ? 'Connecting…'
@@ -216,6 +253,7 @@
     else if (screen === 'online') drawRooms();
     else if (screen === 'room') drawRoom();
     else if (screen === 'custom') drawCustom();
+    else if (screen === 'setup') drawSetup();
   }
   // The animated menu background shows the dungeon currently picked.
   function previewLevel(id) {
@@ -306,9 +344,15 @@
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
   let lastLocal = null;
-  function playLocal(settings) { settings.diff = diffNow(); settings.flood = S.flood; settings.creatures = S.creatures; lastLocal = settings; beginMatch(() => newMatch(settings, false)); }
+  function playLocal(settings) {
+    Object.assign(settings, fmtSettings(settings.mode));
+    settings.diff = diffNow();
+    for (const x of EXTRAS) settings[x.k] = !!S[x.k];
+    lastLocal = settings; beginMatch(() => newMatch(settings, false));
+  }
   const solo = () => playLocal({ mode: 'coop', minutes: S.minutes, level: S.level, slots: [{ src: 'any', role: S.role }, { src: 'off', role: 'pump' }, { src: 'off', role: 'pump' }, { src: 'off', role: 'pump' }] });
-  const soloBots = () => playLocal({ mode: 'versus', minutes: S.minutes, level: S.level, slots: [{ src: 'any', role: S.role }, ...roleIds.concat(roleIds).filter(r => r !== S.role).slice(0, 3).map(r => ({ src: 'bot', role: r }))] });
+  // Bot races: free-for-all gets three bots; team formats are filled with bots by the game.
+  const soloBots = () => playLocal({ mode: S.botFormat, minutes: S.minutes, level: S.level, slots: [{ src: 'any', role: S.role }, ...(S.botFormat === 'versus' ? roleIds.concat(roleIds).filter(r => r !== S.role).slice(0, 3).map(r => ({ src: 'bot', role: r })) : [])] });
 
   async function browse() {
     $('onlineNote').textContent = '';
@@ -333,8 +377,10 @@
     const r = g.result;
     $('endTitle').textContent = r.title;
     $('endSub').textContent = r.sub;
-    const rows = [...g.players].sort((a, b) => b.banked - a.banked);
-    $('endRows').innerHTML = rows.map(p => `<tr style="--pc:${p.color}"><td><b>${p.name}</b> ${esc(p.nick && !p.bot ? p.nick : p.role.name)}${p.bot ? ' (bot)' : ''}</td><td>${p.banked}</td><td>${p.grabbed}</td><td>${p.rescues}</td></tr>`).join('');
+    const n = g.stars || 0;
+    $('endStars').innerHTML = [0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}" style="--d:${i * 0.18}s">★</i>`).join('') + (g.newBest ? '<span>new best!</span>' : '');
+    const rows = [...g.players].sort((a, b) => (g.mode.teams ? a.team - b.team : 0) || b.banked - a.banked);
+    $('endRows').innerHTML = rows.map(p => `<tr style="--pc:${p.color}"><td><b>${p.name}</b> ${esc(p.nick && !p.bot ? p.nick : p.role.name)}${p.bot ? ' (bot)' : ''}${g.mode.teams && g.teamSize > 1 ? ` <small class="tm" style="--tc:${TEAM_COLORS[p.team]}">${TEAM_NAMES[p.team].replace('Team ', '')}</small>` : ''}</td><td>${p.banked}</td><td>${p.grabbed}</td><td>${p.rescues}</td></tr>`).join('');
     const online = !!g.net, isHost = g.net === 'host';
     $('againBtn').textContent = online ? 'Back to room' : 'Dive again';
     $('againBtn').classList.toggle('hide', online && !isHost);
