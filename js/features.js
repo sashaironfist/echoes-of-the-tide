@@ -205,7 +205,7 @@ const surgeOn = g => g.event && g.event.k === 'surge';
 
 /* ---------- stars ---------- */
 const STAR_KEY = 'echoes-of-the-tide-stars';
-function loadStars() { try { return JSON.parse(localStorage.getItem(STAR_KEY)) || {}; } catch (e) { return {}; } }
+function loadStars() { try { return JSON.parse(STORE.get(STAR_KEY)) || {}; } catch (e) { return {}; } }
 /* 0-3 stars for the people on this device. Co-op: win, fast, nobody ran dry.
    Rival modes: your side won, by a margin, with time to spare. */
 function starsFor(g) {
@@ -225,7 +225,7 @@ function starsFor(g) {
 }
 function saveStars(g, n) {
   const key = `${g.lv.def.id}|${g.mode.canBump ? 'rival' : 'coop'}`, all = loadStars();
-  if (n > (all[key] || 0)) { all[key] = n; try { localStorage.setItem(STAR_KEY, JSON.stringify(all)); } catch (e) {} return true; }
+  if (n > (all[key] || 0)) { all[key] = n; STORE.set(STAR_KEY, JSON.stringify(all)); return true; }
   return false;
 }
 

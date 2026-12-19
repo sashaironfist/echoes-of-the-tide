@@ -2,7 +2,7 @@
 'use strict';
 {
   const $ = id => document.getElementById(id);
-  const STORE = 'echoes-of-the-tide-settings';
+  const SETTINGS_KEY = 'echoes-of-the-tide-settings';
   const roleIds = Object.keys(ROLES);
   const coarse = matchMedia('(pointer: coarse)').matches;
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19,7 +19,7 @@
   let S = load();
   function load() {
     try {
-      const s = JSON.parse(localStorage.getItem(STORE));
+      const s = JSON.parse(STORE.get(SETTINGS_KEY));
       if (s && Array.isArray(s.slots) && s.slots.length === 4) {
         const out = { ...DEFAULTS, ...s, custom: { ...customDefaults(), ...(s.custom || {}) } };
         if (!DIFFICULTIES[out.diff]) out.diff = 'normal';
@@ -32,7 +32,7 @@
     } catch (e) { /* storage unavailable */ }
     return structuredClone(DEFAULTS);
   }
-  function save() { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* ignore */ } }
+  function save() { STORE.set(SETTINGS_KEY, JSON.stringify(S)); }
   const me = () => ({ name: S.name || 'Diver', role: S.role });
 
   let paused = false;
@@ -337,7 +337,8 @@
     $('touch').classList.toggle('hide', !usesTouch);
     if (phone) { // a dive on a phone goes full screen and, where allowed, locks sideways
       const el = $('play');
-      if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
+      // only where the page may go full screen (an embedding frame can forbid it)
+      if (!document.fullscreenElement && document.fullscreenEnabled && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(() => window.screen.orientation && window.screen.orientation.lock && window.screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
     }
     updateRotate();
     layout();
@@ -404,7 +405,8 @@
   $('soloBtn').onclick = solo;
   $('soloBotsBtn').onclick = soloBots;
   $('localBtn').onclick = () => go('local');
-  $('onlineBtn').onclick = () => { go('online'); browse(); };
+  // The Arena build replaces room codes and the public list with Arena's own rooms.
+  $('onlineBtn').onclick = () => { if (globalThis.EOT_ONLINE) { go('room'); globalThis.EOT_ONLINE(); return; } go('online'); browse(); };
   $('startBtn').onclick = () => playLocal({ mode: S.mode, minutes: S.minutes, level: S.level, slots: S.slots.map(s => ({ ...s })) });
   $('hostPubBtn').onclick = () => host(true);
   $('hostPrivBtn').onclick = () => host(false);
@@ -429,7 +431,7 @@
   $('soundBtn').onclick = () => { audioInit(); AU.on = !AU.on; $('soundBtn').textContent = AU.on ? 'Sound on' : 'Sound off'; $('soundBtn').setAttribute('aria-pressed', AU.on); };
   $('fsBtn').onclick = () => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else ($('play').requestFullscreen ? $('play').requestFullscreen() : Promise.reject()).catch(() => toast('Full screen is not available in this browser.'));
+    else (document.fullscreenEnabled && $('play').requestFullscreen ? $('play').requestFullscreen() : Promise.reject()).catch(() => toast('Full screen is not available in this browser.'));
   };
   document.addEventListener('fullscreenchange', () => { $('fsBtn').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
 
@@ -480,7 +482,7 @@
   /* Phone layout: a touch screen that is small in its shortest direction. */
   var phone = false; // var: used by startDemo at boot
   const checkPhone = () => {
-    phone = coarse && (Math.min(screen.width, screen.height) < 820 || Math.min(innerWidth, innerHeight) < 600);
+    phone = coarse && (Math.min(window.screen.width, window.screen.height) < 820 || Math.min(innerWidth, innerHeight) < 600);
     document.body.classList.toggle('phone', phone);
   };
   checkPhone();
@@ -574,4 +576,5 @@
     requestAnimationFrame(frame);
   };
   if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data || {});
+  globalThis.EOT_UI = { screen: () => screen, redraw: () => draw(), toast, host, joinCode, backToMenu };
 }

@@ -114,6 +114,16 @@ Esc opens the menu (and pauses local games), M mutes, and the Full screen button
 
 **Custom** lets you set each of these yourself, plus the time limit (1–15 min), extra pearls in play, and a limit on gadget uses per diver. Choose *Edit custom rules…* next to Difficulty. Online, the host's rules apply to everyone.
 
+## IU Arena build
+
+`arena/` is a separate build of the same game for [IU Arena](https://iuarena.org). The site at the repository root is unchanged.
+
+- **Build:** `node tools/build-arena.mjs` makes `arena/index.html`, `arena/style.css` and `arena/game.js` from `index.html`, `style.css` and `js/*.js`. The fonts (`arena/fonts/`, licenses in `LICENSES.txt`) are bundled locally. Rebuild after changing the game, before pushing.
+- **What differs:** no Google Fonts, no preconnect links, no CDN. Online play uses Arena's room (`js/arena.js`) instead of Trystero: press Online and you join the dive hosted by whoever got there first, so there are no room codes or public list. Other players never see typed names (everyone is "Diver"). Settings and stars are saved with `IUArena.storage` (`settings.v1`, `progress.v1`), checked when read; without `IUArena` they last for the session.
+- **Arena hooks:** the Dive alone button has `data-iu-start`; `IUArenaTest` provides `state`, `save`, `progress`, `join`, `send` and `received`, reading the real game.
+- **Tests:** `cd tools/arena-test && npm install && npx playwright install chromium && npm test` (about 6 minutes). It rebuilds `arena/`, then checks files and sizes, runs Arena's launch check at 1280×720 and 390×844, plays a real one-minute dive on both screens, checks that stars survive a fresh window (and that the game runs without `IUArena`), and simulates two players in one Arena room (local stand-in, not Arena's servers). `npm test -- --quick` skips the play-throughs.
+- **Stars are not proof:** they're saved on the player's side and are only for showing progress. Nothing in the game trusts them, and IU has no server-side check for them.
+
 ## Project layout and extending it
 
 Each system is a registry you can add to without touching the rest:
@@ -133,3 +143,6 @@ Each system is a registry you can add to without touching the rest:
 | `js/bot.js` | Grid path-finding bots that skip pearls someone else is clearly heading for, each with its own small preferences | |
 | `js/render.js` | Canvas drawing, dungeon themes | Add a look to `THEMES` (tile style, backdrop, water colour) |
 | `js/ui.js` | Lobby, HUD, overlays, main loop | |
+| `js/store.js` | Where settings and stars are saved (localStorage on the site) | |
+| `js/arena.js` | IU Arena build only: IUArena storage, Arena rooms, test hooks | |
+| `tools/` | `build-arena.mjs` and the Arena tests | |

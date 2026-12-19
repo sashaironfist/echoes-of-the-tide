@@ -1,0 +1,8 @@
+Fonts bundled with the IU Arena build (Latin subset, WOFF2, from Google Fonts):
+
+LilitaOne.woff2        Lilita One by Juan Montoreano. SIL Open Font License 1.1.
+Nunito.woff2           Nunito by Vernon Adams, Cyreal and Jacques Le Bailly. SIL Open Font License 1.1.
+PermanentMarker.woff2  Permanent Marker by Font Diner. Apache License 2.0.
+
+OFL 1.1: https://openfontlicense.org   Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+All three may be bundled and redistributed with software, including commercially.
