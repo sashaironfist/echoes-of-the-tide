@@ -6,6 +6,9 @@
      V  air vent        *  Echo Pearl spawn
      S  player spawn    1-3  lever for that channel
      x y z  gates on channel 1, 2, 3 (solid while the channel is closed)
+     ~  outside the dungeon (solid, drawn as open sea: lets a map have any shape)
+     O  hull breach (open tile drawn as a hole with sea pouring in)
+   theme picks the look from THEMES in render.js (tiles, backdrop, water colour).
    With mirror:true you draw the left half and it is reflected to the right,
    which keeps versus maps fair. Water level L floods the bottom L tiers. */
 'use strict';
@@ -13,6 +16,7 @@
 const LEVELS = [
   {
     id: 'nave',
+    theme: 'nave',
     name: 'The Drowned Nave',
     mirror: true,
     startLevel: 2, minLevel: 1, maxLevel: 4,
@@ -47,6 +51,7 @@ const LEVELS = [
   },
   {
     id: 'cistern',
+    theme: 'cistern',
     name: 'The Twin Cisterns',
     mirror: true,
     startLevel: 2, minLevel: 1, maxLevel: 4,
@@ -81,6 +86,7 @@ const LEVELS = [
   },
   {
     id: 'spiral',
+    theme: 'spiral',
     name: 'The Sunken Spiral',
     mirror: true,
     startLevel: 2, minLevel: 1, maxLevel: 4,
@@ -115,6 +121,7 @@ const LEVELS = [
   },
   {
     id: 'gallery',
+    theme: 'gallery',
     name: 'The Flooded Gallery',
     mirror: true,
     startLevel: 2, minLevel: 1, maxLevel: 4,
@@ -149,6 +156,7 @@ const LEVELS = [
   },
   {
     id: 'shafts',
+    theme: 'shafts',
     name: 'The Coral Shafts',
     mirror: true,
     startLevel: 2, minLevel: 1, maxLevel: 4,
@@ -181,6 +189,41 @@ const LEVELS = [
       '####################',
     ],
   },
+  {
+    id: 'wreck',
+    theme: 'wreck',
+    name: 'The Sinking Galleon',
+    mirror: true,
+    startLevel: 2, minLevel: 1, maxLevel: 4,
+    channels: { 1: false },
+    rows: [
+      '~~~~~~~~~~~~~~~~~~~~',
+      '~~~.................',
+      '~~~.................',
+      '~~~.S..B..........S.',
+      '~~##########H###==##',
+      '~~#.........H.......',
+      '~~#..*......H.......',
+      '~~O.........H....*..',
+      '~~#=====....H===....',
+      '~~#.........H.......',
+      '~~#....1....H.......',
+      '~~#=========H===..xx',
+      '~~#.........H.......',
+      '~~~#..*.....H.......',
+      '~~~#........H...*...',
+      '~~~#===.....H.......',
+      '~~~#.....==H==..====',
+      '~~~~#......H........',
+      '~~~~#..*...H...*....',
+      '~~~~~#.....H##......',
+      '~~~~~~#....H##..*...',
+      '~~~~~~~#V..H........',
+      '~~~~~~~~#..H........',
+      '~~~~~~~~~#.H....*...',
+      '~~~~~~~~~~##########',
+    ],
+  },
 ];
 
 const TILE = { EMPTY: 0, ROCK: 1, LEDGE: 2, LADDER: 3, GATE: 4 };
@@ -192,7 +235,8 @@ function buildLevel(def) {
   const H = rows.length, W = rows[0].length;
   const lv = {
     def, W, H,
-    tile: new Uint8Array(W * H), gateCh: new Uint8Array(W * H),
+    tile: new Uint8Array(W * H), gateCh: new Uint8Array(W * H), outside: new Uint8Array(W * H),
+    breaches: [],
     banks: [], vents: [], levers: [], spawns: [], spots: [], gates: [],
     minLevel: def.minLevel ?? 1, maxLevel: def.maxLevel ?? 4, startLevel: def.startLevel ?? 2,
   };
@@ -200,6 +244,8 @@ function buildLevel(def) {
     for (let c = 0; c < W; c++) {
       const ch = rows[r][c] || '#', i = r * W + c;
       if (ch === '#') lv.tile[i] = TILE.ROCK;
+      else if (ch === '~') { lv.tile[i] = TILE.ROCK; lv.outside[i] = 1; }
+      else if (ch === 'O') lv.breaches.push({ c, r });
       else if (ch === '=') lv.tile[i] = TILE.LEDGE;
       else if (ch === 'H') lv.tile[i] = TILE.LADDER;
       else if (GATE_LETTERS.includes(ch)) {

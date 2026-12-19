@@ -9,7 +9,7 @@
 
   /* ---------- settings ---------- */
   const DEFAULTS = {
-    name: '', role: 'pump', mode: 'coop', minutes: 4, level: LEVELS[0].id, diff: 'normal', custom: customDefaults(),
+    name: '', role: 'pump', mode: 'coop', minutes: 4, level: LEVELS[0].id, diff: 'normal', custom: customDefaults(), flood: false, creatures: false,
     slots: [
       { src: coarse ? 'touch' : 'kb1', role: 'pump' }, { src: 'kb2', role: 'anchor' },
       { src: 'bot', role: 'harpoon' }, { src: 'off', role: 'pump' },
@@ -51,6 +51,16 @@
     const r = { ...resolveDifficulty('custom', v) };
     return CUSTOM_FIELDS.map(f => `• ${f.label}: ${r[f.k]}${f.unit && f.unit !== '×' ? ' ' + f.unit : f.unit}`).join('\n');
   }
+  /* Extras: independent on/off switches. */
+  const EXTRAS = [
+    { k: 'creatures', t: 'Creatures', tip: 'Each dungeon gets its own creatures: crabs, jellyfish, eels, magma crabs, and pirates with swords and guns on the galleon. A touch stuns you, costs air and knocks a pearl loose. Difficulty sets how many and how fast.' },
+    { k: 'flood', t: 'Rising flood', tip: 'The water never stops creeping up, on top of the tide. Slow on Easy, faster on Hard (Custom: Rising flood speed). Banks drown too, so air gets scarce late in the dive.' },
+  ];
+  function extras(el, cur, on, disabled) {
+    el.innerHTML = EXTRAS.map(x => `<button type="button" data-k="${x.k}" aria-pressed="${!!cur[x.k]}" data-tip="${esc(x.tip)}"${disabled ? ' disabled' : ''}>${cur[x.k] ? '✓ ' : ''}${esc(x.t)}</button>`).join('');
+    el.onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) on(b.dataset.k, !cur[b.dataset.k]); };
+  }
+  const toggleExtra = (k, v) => { S[k] = v; save(); draw(); };
   const DIFF_OPTS = () => Object.entries(DIFFICULTIES).map(([v, d]) => ({ v, t: d.name, tip: diffTip(v) })).concat([{ v: '__edit', t: 'Edit custom rules…', tip: diffTip('__edit') }]);
   function pickDiff(v, from) {
     if (v === '__edit') { customReturn = from; go('custom'); return; }
@@ -94,6 +104,7 @@
     seg($('roleSeg'), roleIds.map(r => ({ v: r, t: ROLES[r].name, tip: roleTip(r) })), S.role, v => { S.role = v; save(); drawHome(); });
     seg($('diffSeg'), DIFF_OPTS(), S.diff, v => pickDiff(v, 'home'));
     seg($('hLevelSeg'), LEVEL_OPTS(), S.level, v => { S.level = v; save(); drawHome(); });
+    extras($('hExtras'), S, toggleExtra);
     previewLevel(S.level);
     $('diffBlurb').textContent = S.diff === 'custom' ? customSummary(S.custom) : DIFFICULTIES[S.diff].blurb;
   }
@@ -121,6 +132,7 @@
     seg($('levelSeg'), LEVEL_OPTS(), S.level, v => { S.level = v; save(); drawLocal(); });
     previewLevel(S.level);
     seg($('lDiffSeg'), DIFF_OPTS(), S.diff, v => pickDiff(v, 'local'));
+    extras($('lExtras'), S, toggleExtra);
     $('modeBlurb').textContent = MODES[S.mode].blurb;
     $('slots').innerHTML = S.slots.map((s, i) => `
       <div class="slot${s.src === 'off' ? ' off' : ''}" style="--pc:${COLORS[i]}">
@@ -168,6 +180,7 @@
     seg($('rModeSeg'), MODE_OPTS(), st.mode, v => hostSetting('mode', v), !host);
     seg($('rLenSeg'), LEN_OPTS, st.minutes, v => hostSetting('minutes', +v), !host);
     seg($('rLevelSeg'), LEVEL_OPTS(), st.level, v => hostSetting('level', v), !host);
+    extras($('rExtras'), st, (k, v) => { S[k] = v; save(); hostSetting(k, v); }, !host);
     previewLevel(st.level); // everyone in the room sees the host's dungeon behind the menu
     const dOpts = host ? DIFF_OPTS() : Object.entries(DIFFICULTIES).map(([v, d]) => ({ v, t: d.name, tip: v === 'custom' && st.custom ? `The host's Custom rules:\n${customLines(st.custom)}` : diffTip(v) }));
     seg($('rDiffSeg'), dOpts, st.diff || 'normal', v => pickDiff(v, 'room'), !host);
@@ -223,7 +236,7 @@
   let cardEls = [];
   function buildHud(g) {
     $('cards').innerHTML = g.players.map(p => `
-      <div class="card${p === g.me ? ' mine' : ''}" style="--pc:${p.color}">
+      <div class="card${p === g.me || (!g.net && p.local) ? ' mine' : ''}" style="--pc:${p.color}">
         <div class="ct"><b>${p.name}</b><span>${esc(p.nick && !p.bot ? p.nick : p.role.name)}</span>${p.bot ? '<em>Bot</em>' : ''}</div>
         <div class="bar" title="Oxygen"><i></i></div>
         <div class="cs"><span class="info"></span><span class="gad"></span></div>
@@ -240,7 +253,7 @@
     setText($('goalVal'), hudCache, 'gv', st.value);
     $('goalBar').style.width = `${Math.round(clamp(st.pct, 0, 1) * 100)}%`;
     setText($('tideVal'), hudCache, 'tv', `Tier ${g.level} of ${g.lv.maxLevel}`);
-    setText($('tideNext'), hudCache, 'tn', `${g.tideDir > 0 ? 'Rises' : 'Falls'} in ${Math.ceil(g.tideT)} s`);
+    setText($('tideNext'), hudCache, 'tn', `${g.tideDir > 0 ? 'Rises' : 'Falls'} in ${Math.ceil(g.tideT)} s${g.floodRate || g.flood ? ' · flooding' : ''}`);
     $('tideNext').classList.toggle('warn', g.tideT < 3);
     g.players.forEach((p, i) => {
       const c = cardEls[i]; if (!c) return;
@@ -264,6 +277,7 @@
     document.body.classList.add('demo');
     show('end', false); show('pause', false);
     $('touch').classList.add('hide');
+    updateRotate();
     layout();
   }
   function backToMenu(where = 'home') {
@@ -283,11 +297,16 @@
     show('lobby', false); show('end', false); show('pause', false);
     const usesTouch = g.players.some(p => p.local && (p.src === 'touch' || (p.src === 'any' && coarse)));
     $('touch').classList.toggle('hide', !usesTouch);
+    if (phone) { // a dive on a phone goes full screen and, where allowed, locks sideways
+      const el = $('play');
+      if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {});
+    }
+    updateRotate();
     layout();
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
   let lastLocal = null;
-  function playLocal(settings) { settings.diff = diffNow(); lastLocal = settings; beginMatch(() => newMatch(settings, false)); }
+  function playLocal(settings) { settings.diff = diffNow(); settings.flood = S.flood; settings.creatures = S.creatures; lastLocal = settings; beginMatch(() => newMatch(settings, false)); }
   const solo = () => playLocal({ mode: 'coop', minutes: S.minutes, level: S.level, slots: [{ src: 'any', role: S.role }, { src: 'off', role: 'pump' }, { src: 'off', role: 'pump' }, { src: 'off', role: 'pump' }] });
   const soloBots = () => playLocal({ mode: 'versus', minutes: S.minutes, level: S.level, slots: [{ src: 'any', role: S.role }, ...roleIds.concat(roleIds).filter(r => r !== S.role).slice(0, 3).map(r => ({ src: 'bot', role: r }))] });
 
@@ -377,13 +396,53 @@
     if (e.code === 'KeyM' && !typing) $('soundBtn').click();
   });
 
-  for (const b of document.querySelectorAll('#touch [data-k]')) {
-    const k = b.dataset.k;
-    const on = e => { e.preventDefault(); TOUCH[k] = 1; b.classList.add('on'); };
-    const off = e => { e.preventDefault(); TOUCH[k] = 0; b.classList.remove('on'); };
-    b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off);
-    b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
+  /* Touch controls. Every finger is tracked on its own, so you can hold a direction
+     and press Action together. The pad works like a thumbstick: slide your thumb
+     around it, diagonals included. */
+  {
+    const touch = $('touch'), pad = touch.querySelector('.pad'), fingers = new Map();
+    const read = (x, y) => {
+      const r = pad.getBoundingClientRect(), m = 24;
+      if (x > r.left - m && x < r.right + m && y > r.top - m && y < r.bottom + m) {
+        const dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height * 0.62), dead = r.width * 0.12;
+        return { x: Math.abs(dx) > dead ? sgn(dx) : 0, y: Math.abs(dy) > dead ? sgn(dy) : 0 };
+      }
+      const el = document.elementFromPoint(x, y);
+      const b = el && el.closest && el.closest('#touch .btns [data-k]');
+      return b ? { k: b.dataset.k } : null;
+    };
+    const sync = () => {
+      for (const k of ['l', 'r', 'u', 'd', 'a']) TOUCH[k] = 0;
+      for (const v of fingers.values()) {
+        if (!v) continue;
+        if (v.k) TOUCH[v.k] = 1;
+        else { if (v.x < 0) TOUCH.l = 1; if (v.x > 0) TOUCH.r = 1; if (v.y < 0) TOUCH.u = 1; if (v.y > 0) TOUCH.d = 1; }
+      }
+      for (const b of touch.querySelectorAll('[data-k]')) b.classList.toggle('on', !!TOUCH[b.dataset.k]);
+    };
+    touch.addEventListener('pointerdown', e => {
+      if (!e.target.closest('[data-k], .pad')) return;
+      e.preventDefault(); try { touch.setPointerCapture(e.pointerId); } catch (_) {}
+      fingers.set(e.pointerId, read(e.clientX, e.clientY)); sync();
+    });
+    touch.addEventListener('pointermove', e => { if (fingers.has(e.pointerId)) { fingers.set(e.pointerId, read(e.clientX, e.clientY)); sync(); } });
+    const lift = e => { if (fingers.delete(e.pointerId)) sync(); };
+    touch.addEventListener('pointerup', lift); touch.addEventListener('pointercancel', lift);
+    touch.addEventListener('contextmenu', e => e.preventDefault());
   }
+
+  /* Phone layout: a touch screen that is small in its shortest direction. */
+  var phone = false; // var: used by startDemo at boot
+  const checkPhone = () => {
+    phone = coarse && (Math.min(screen.width, screen.height) < 820 || Math.min(innerWidth, innerHeight) < 600);
+    document.body.classList.toggle('phone', phone);
+  };
+  checkPhone();
+  addEventListener('resize', checkPhone);
+  var uprightOk = false;
+  function updateRotate() { show('rotate', !!phone && !uprightOk && !document.body.classList.contains('demo') && innerHeight > innerWidth); }
+  $('rotateOk').onclick = () => { uprightOk = true; updateRotate(); };
+  addEventListener('resize', updateRotate);
 
   { // Move the page's guide into the How to play screen, so it is reachable from the menu.
     const guide = document.querySelector('.guide');
@@ -417,7 +476,8 @@
     let w;
     if (demo) w = Math.min(availW, 1240);
     else {
-      const used = $('hud').offsetHeight + ($('touch').classList.contains('hide') ? 0 : $('touch').offsetHeight + 8) + 28;
+      const touchFloats = getComputedStyle($('touch')).position === 'fixed';
+      const used = $('hud').offsetHeight + ($('touch').classList.contains('hide') || touchFloats ? 0 : $('touch').offsetHeight + 8) + (phone ? 12 : 28);
       const availH = (document.fullscreenElement ? window.innerHeight : document.documentElement.clientHeight) - used;
       w = Math.max(320, Math.min(availW, (availH - 16) * 1.6 + 16));
     }

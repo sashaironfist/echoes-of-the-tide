@@ -114,6 +114,11 @@ function newMatch(settings, demo, opts = {}) {
   g.pearlMax = CFG.pearlMax(g.players.length); g.pearlT = CFG.pearlInterval;
   if (g.net !== 'client') for (let i = 0; i < Math.ceil(g.pearlMax / 2); i++) spawnRandomPearl(g); // start sparse, fill over time
   g.mode.setup(g);
+  // Rising flood (optional): the water creeps up on top of the tide, reaching the
+  // top of the dungeon at time-up when floodScale is 1.
+  g.flood = 0;
+  g.floodRate = settings.flood ? (levelY(lv.startLevel) - T) / Math.max(30, g.timeLeft) * CFG.floodScale : 0;
+  placeCreatures(g);
   renderStatic(lv);
   return g;
 }
@@ -273,6 +278,7 @@ function tick(dt) {
   }
 
   g.timeLeft -= dt;
+  g.flood += g.floodRate * dt;
   // Tide: every interval the global level shifts one tier. The next direction is forecast in the HUD.
   g.tideT -= dt;
   if (g.tideT <= 0) {
@@ -296,6 +302,7 @@ function tick(dt) {
     updateDiver(g, p, dt);
   }
   updateHooks(g, dt);
+  updateCreatures(g, dt);
   if (g.pearls.length < g.pearlMax && (g.pearlT -= dt) <= 0) { g.pearlT = CFG.pearlInterval; spawnRandomPearl(g); }
 
   const res = g.mode.check(g) || (g.timeLeft <= 0 ? g.mode.timeUp(g) : null);
@@ -308,7 +315,7 @@ function endMatch(g, res) {
 }
 
 function updateWater(g, dt) {
-  const base = levelY(g.level), maxY = g.lv.H * T;
+  const base = Math.max(T, levelY(g.level) - (g.flood || 0)), maxY = g.lv.H * T;
   for (let c = 0; c < g.lv.W; c++) {
     let t = base;
     for (const z of g.zones) if (z.type === 'pump' && c >= z.c0 && c <= z.c1) t = Math.min(maxY, t + CFG.tierRows * T);

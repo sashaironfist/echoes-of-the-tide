@@ -38,6 +38,7 @@ const CFG = {
   gadgetUses: 0,        // uses per match per diver, 0 = unlimited
   botSkill: 1,          // 0 easy, 1 normal, 2 hard
   jetSpeed: 470, jetTime: 0.32,
+  floodScale: 0.85,     // Rising flood: 1 = the water reaches the top just as time runs out
 };
 const CFG_BASE = { ...CFG };
 
@@ -46,12 +47,12 @@ const CFG_BASE = { ...CFG };
 const DIFFICULTIES = {
   easy: {
     name: 'Easy', blurb: 'Air lasts longer, the tide turns slowly, pearls are plentiful, quotas are smaller and bots are gentle.',
-    o2Drain: 5, tideInterval: 20, pearlInterval: 5.5, pearlExtra: 1, quotaScale: 0.75, versusTarget: 4, cdScale: 0.75, botSkill: 0,
+    o2Drain: 5, tideInterval: 20, pearlInterval: 5.5, pearlExtra: 1, quotaScale: 0.75, versusTarget: 4, cdScale: 0.75, botSkill: 0, floodScale: 0.6,
   },
   normal: { name: 'Normal', blurb: 'The standard dive.' },
   hard: {
     name: 'Hard', blurb: 'Air runs out fast, the tide turns quickly, pearls are scarce, quotas are bigger and bots are sharp.',
-    o2Drain: 10.5, tideInterval: 10, pearlInterval: 9.5, pearlExtra: -1, quotaScale: 1.25, versusTarget: 6, cdScale: 1.25, botSkill: 2,
+    o2Drain: 10.5, tideInterval: 10, pearlInterval: 9.5, pearlExtra: -1, quotaScale: 1.25, versusTarget: 6, cdScale: 1.25, botSkill: 2, floodScale: 1.15,
   },
   custom: { name: 'Custom', blurb: 'Your own rules: set them with Edit custom rules.' },
 };
@@ -67,7 +68,8 @@ const CUSTOM_FIELDS = [
   { k: 'gadgetUses', label: 'Gadget uses per diver (0 = unlimited)', unit: '', min: 0, max: 30, step: 1 },
   { k: 'quotaScale', label: 'Co-op quota multiplier', unit: '×', min: 0.25, max: 4, step: 0.25 },
   { k: 'versusTarget', label: 'Versus: pearls needed to win', unit: '', min: 1, max: 20, step: 1 },
-  { k: 'botSkill', label: 'Bot skill (0 easy, 1 normal, 2 hard)', unit: '', min: 0, max: 2, step: 1 },
+  { k: 'botSkill', label: 'Bot and creature skill (0 easy, 1 normal, 2 hard)', unit: '', min: 0, max: 2, step: 1 },
+  { k: 'floodScale', label: 'Rising flood speed (1 = top by time-up)', unit: '×', min: 0.1, max: 3, step: 0.05 },
 ];
 const customDefaults = () => Object.fromEntries(CUSTOM_FIELDS.map(f => [f.k, f.def ?? CFG_BASE[f.k]]));
 

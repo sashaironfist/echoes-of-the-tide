@@ -2,13 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#031317">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Echoes of the Tide</title>
 <meta name="description" content="A fast 2D multiplayer puzzle-action game: mechanical divers race a shifting tide through a sunken dungeon to bank glowing Echo Pearls before their oxygen runs out. Play solo, on one screen, or online with friends.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612191332">
+<link rel="stylesheet" href="style.css?v=202612191343">
 </head>
 <body class="demo">
 <section class="top">
@@ -49,6 +51,8 @@
               <div class="seg" id="diffSeg"></div>
               <span class="lbl">Dungeon</span>
               <div class="seg" id="hLevelSeg"></div>
+              <span class="lbl">Extras</span>
+              <div class="seg" id="hExtras"></div>
             </div>
             <p id="diffBlurb" class="blurb"></p>
             <div class="menu">
@@ -74,6 +78,7 @@
             <div class="row"><span>Match</span><div class="seg" id="lenSeg"></div></div>
             <div class="row"><span>Dungeon</span><div class="seg" id="levelSeg"></div></div>
             <div class="row"><span>Difficulty</span><div class="seg" id="lDiffSeg"></div></div>
+            <div class="row"><span>Extras</span><div class="seg" id="lExtras"></div></div>
             <div id="slots"></div>
             <div class="actions"><button id="startBtn" class="btn go" type="button">Dive in</button><button class="btn back" type="button">Back</button><p id="lobbyNote" class="note"></p></div>
           </div>
@@ -114,6 +119,7 @@
             <div class="row"><span>Match</span><div class="seg" id="rLenSeg"></div></div>
             <div class="row"><span>Dungeon</span><div class="seg" id="rLevelSeg"></div></div>
             <div class="row"><span>Difficulty</span><div class="seg" id="rDiffSeg"></div></div>
+            <div class="row"><span>Extras</span><div class="seg" id="rExtras"></div></div>
             <p id="rDiffNote" class="note"></p>
             <div id="roomSeats"></div>
             <div class="actions"><button id="roomStart" class="btn go" type="button">Start dive</button><button id="leaveBtn" class="btn" type="button">Leave room</button><p id="roomNote" class="note"></p></div>
@@ -148,7 +154,14 @@
         <button type="button" data-k="d" aria-label="Down">▼</button>
         <button type="button" data-k="r" aria-label="Right">▶</button>
       </div>
-      <button type="button" class="act" data-k="a">Action</button>
+      <div class="btns">
+        <button type="button" class="jump" data-k="u" aria-label="Jump or swim up">Jump</button>
+        <button type="button" class="act" data-k="a">Action</button>
+      </div>
+    </div>
+    <div id="rotate" class="hide" role="status">
+      <p><b>Turn your phone sideways</b> for a bigger view of the dungeon.</p>
+      <button id="rotateOk" class="btn" type="button">Play upright</button>
     </div>
   </div>
 </section>
@@ -188,16 +201,17 @@
   </div>
 </section>
 
-<script src="js/config.js?v=202612191332"></script>
-<script src="js/levels.js?v=202612191332"></script>
-<script src="js/audio.js?v=202612191332"></script>
-<script src="js/input.js?v=202612191332"></script>
-<script src="js/game.js?v=202612191332"></script>
-<script src="js/roles.js?v=202612191332"></script>
-<script src="js/modes.js?v=202612191332"></script>
-<script src="js/bot.js?v=202612191332"></script>
-<script src="js/render.js?v=202612191332"></script>
-<script src="js/net.js?v=202612191332"></script>
-<script src="js/ui.js?v=202612191332"></script>
+<script src="js/config.js?v=202612191343"></script>
+<script src="js/levels.js?v=202612191343"></script>
+<script src="js/audio.js?v=202612191343"></script>
+<script src="js/input.js?v=202612191343"></script>
+<script src="js/creatures.js?v=202612191343"></script>
+<script src="js/game.js?v=202612191343"></script>
+<script src="js/roles.js?v=202612191343"></script>
+<script src="js/modes.js?v=202612191343"></script>
+<script src="js/bot.js?v=202612191343"></script>
+<script src="js/render.js?v=202612191343"></script>
+<script src="js/net.js?v=202612191343"></script>
+<script src="js/ui.js?v=202612191343"></script>
 </body>
 </html>

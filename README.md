@@ -31,7 +31,27 @@ Online play is peer-to-peer over WebRTC using [Trystero](https://github.com/dmot
 
 ## Dungeons
 
-The Drowned Nave, The Twin Cisterns, The Sunken Spiral, The Flooded Gallery and The Coral Shafts. All are mirrored so versus is fair. The menu background shows whichever dungeon is picked.
+Each dungeon has its own look, and its own creatures when Creatures is on:
+
+| Dungeon | Look | Creatures |
+|---|---|---|
+| The Drowned Nave | Mossy stone brick, ruined arches | Crabs, jellyfish |
+| The Twin Cisterns | Blue ceramic tiles, pipes | Eels, jellyfish |
+| The Sunken Spiral | Living coral, kelp forest | Jellyfish, crabs |
+| The Flooded Gallery | White marble, columns | Eels, crabs, jellyfish |
+| The Coral Shafts | Volcanic basalt, glowing cracks | Magma crabs, jellyfish |
+| The Sinking Galleon | Wooden planks, a curved hull with a breach, masts and sails | Sword pirates (they lunge), pirate gunners (slow shots you can dodge) |
+
+All are mirrored left to right, so versus is fair. The menu background shows whichever dungeon is picked.
+
+## Extras
+
+- **Creatures:** touching one stuns you, costs air and knocks a carried pearl loose. Difficulty sets how many there are and how fast they move.
+- **Rising flood:** the water keeps creeping up on top of the tide, in every dungeon. Slow on Easy, faster on Hard, or set *Rising flood speed* in Custom (1 means the dungeon is full just as time runs out).
+
+## Phones
+
+On a phone the game uses a slim HUD and big touch controls: a thumb pad (slide for diagonals), Jump and Action. Turned sideways, the controls float over the corners and the dungeon fills the screen; a dive goes full screen automatically where the browser allows.
 
 ## Rules
 
@@ -91,6 +111,7 @@ Each system is a registry you can add to without touching the rest:
 |---|---|---|
 | `js/config.js` | All tuning numbers, difficulty presets, custom-rule ranges | Add a preset to `DIFFICULTIES` or a field to `CUSTOM_FIELDS` |
 | `js/levels.js` | ASCII dungeon maps (legend at top of file) | Push a new map onto `LEVELS`; the lobby lists it |
+| `js/creatures.js` | Creatures and which dungeon has which | Add to `CREATURES` and `CREATURE_SETS` |
 | `js/roles.js` | Roles and gadgets (`use` and `bot` hooks) | Add an entry to `ROLES` |
 | `js/modes.js` | Game modes (`setup`, `check`, `timeUp`, `status`) | Add an entry to `MODES` |
 | `js/input.js` | Keyboard schemes, gamepads, touch, remote players | Add a source to `SOURCES`/`makeCtrl` |
@@ -98,5 +119,5 @@ Each system is a registry you can add to without touching the rest:
 | `js/audio.js` | Synthesized sound effects | Add to `SFX` |
 | `js/game.js` | Simulation: tide, water, physics, pearls, actions | |
 | `js/bot.js` | Grid path-finding bots | |
-| `js/render.js` | Canvas drawing | |
+| `js/render.js` | Canvas drawing, dungeon themes | Add a look to `THEMES` (tile style, backdrop, water colour) |
 | `js/ui.js` | Lobby, HUD, overlays, main loop | |

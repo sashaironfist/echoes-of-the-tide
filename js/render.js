@@ -20,23 +20,153 @@ function fitCanvas() {
 /* ---------- static layers (background + tiles), rendered once per level ---------- */
 function seeded(n) { let s = n; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
+/* ---------- themes: each dungeon's look. Add one here and name it in a level's theme. ---------- */
+const THEMES = {
+  nave: { // ruined stone church
+    bg: ['#12434b', '#0a2c34', '#03151a'], tile: 'brick', rock: ['#28403f', '#1b2d2e'], top: ['#4f7d63', '#6aa57d'], deco: 'arches',
+    ledge: ['#7a5a35', '#a07a4a', '#4b3720'], ladder: ['#9c7b4b', '#c29a5e'], water: ['rgba(30,150,165,0.30)', 'rgba(2,30,50,0.55)'], edge: 'rgba(190,255,248,0.7)',
+  },
+  cistern: { // tiled Roman reservoir
+    bg: ['#1a3b57', '#0f2740', '#06121f'], tile: 'tiles', rock: ['#4b6a86', '#2c445c'], top: ['#7fa7c6', '#a9cbe3'], deco: 'pipes',
+    ledge: ['#5d6d7a', '#8fa3b3', '#36424c'], ladder: ['#8b98a3', '#b7c4ce'], water: ['rgba(60,130,210,0.30)', 'rgba(5,20,60,0.58)'], edge: 'rgba(200,230,255,0.75)',
+  },
+  spiral: { // living coral cave
+    bg: ['#2a3f4e', '#1a2c3a', '#0b141c'], tile: 'coral', rock: ['#7a4a5a', '#5a3042'], top: ['#ff8fa3', '#ffc2cc'], deco: 'kelp',
+    ledge: ['#a85a6e', '#e08aa0', '#6a3040'], ladder: ['#4f8f6f', '#7cc39b'], water: ['rgba(40,170,150,0.28)', 'rgba(5,40,45,0.55)'], edge: 'rgba(200,255,235,0.7)',
+  },
+  gallery: { // drowned marble palace
+    bg: ['#2b4f55', '#173338', '#081a1d'], tile: 'marble', rock: ['#c9cfc8', '#9aa39b'], top: ['#e9ede6', '#ffffff'], deco: 'columns',
+    ledge: ['#b8a27a', '#e0cfa4', '#7a6a4a'], ladder: ['#c8b07a', '#efdcaa'], water: ['rgba(40,200,200,0.26)', 'rgba(5,50,60,0.52)'], edge: 'rgba(220,255,255,0.8)',
+  },
+  shafts: { // volcanic vents
+    bg: ['#2c2324', '#1a1416', '#0a0708'], tile: 'basalt', rock: ['#2f2b2e', '#1c191b'], top: ['#ff7b3a', '#ffb066'], deco: 'embers',
+    ledge: ['#4a3b33', '#6d5649', '#2a201b'], ladder: ['#6a6a6a', '#9a9a9a'], water: ['rgba(90,120,140,0.30)', 'rgba(10,10,25,0.6)'], edge: 'rgba(255,210,170,0.7)',
+  },
+  wreck: { // sinking pirate galleon
+    bg: ['#0f3a4a', '#08242f', '#02101a'], tile: 'planks', rock: ['#6b4a2b', '#4a311b'], top: ['#8a6538', '#a77d48'], deco: 'ship',
+    ledge: ['#7d5a32', '#a47a46', '#4a3420'], ladder: ['#c9b48a', '#e6d3a6'], rope: true, water: ['rgba(40,120,110,0.34)', 'rgba(5,25,30,0.62)'], edge: 'rgba(200,250,235,0.7)',
+  },
+};
+
+/* Backdrops: drawn once behind the tiles. */
+const BACKDROPS = {
+  arches(b, WW, HH) {
+    b.fillStyle = 'rgba(120,190,180,0.06)';
+    for (let i = 0; i < 6; i++) {
+      const x = 40 + i * 160, w = 110, top = 70 + (i % 2) * 40;
+      b.fillRect(x, top + 50, 16, HH); b.fillRect(x + w - 16, top + 50, 16, HH);
+      b.beginPath(); b.arc(x + w / 2, top + 55, w / 2, Math.PI, 0); b.arc(x + w / 2, top + 55, w / 2 - 16, 0, Math.PI, true); b.fill();
+    }
+  },
+  pipes(b, WW, HH, R) {
+    b.strokeStyle = 'rgba(150,190,230,0.08)'; b.lineWidth = 14;
+    for (let i = 0; i < 5; i++) { const y = 90 + i * 110; b.beginPath(); b.moveTo(0, y); b.lineTo(WW, y + (R() - 0.5) * 30); b.stroke(); }
+    b.lineWidth = 10;
+    for (let i = 0; i < 7; i++) { const x = 60 + i * 140; b.beginPath(); b.moveTo(x, 0); b.lineTo(x, HH); b.stroke(); }
+    b.fillStyle = 'rgba(150,190,230,0.1)';
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) { b.beginPath(); b.arc(60 + i * 140, 90 + j * 110, 10, 0, 7); b.fill(); }
+  },
+  kelp(b, WW, HH, R) {
+    for (let i = 0; i < 26; i++) {
+      const x = R() * WW, h = 120 + R() * 260; b.strokeStyle = `rgba(90,190,120,${0.07 + R() * 0.07})`; b.lineWidth = 4 + R() * 4;
+      b.beginPath(); b.moveTo(x, HH);
+      for (let y = 0; y < h; y += 20) b.lineTo(x + Math.sin(y * 0.05 + i) * 10, HH - y);
+      b.stroke();
+    }
+    for (let i = 0; i < 30; i++) { b.fillStyle = `rgba(255,140,170,${0.05 + R() * 0.06})`; b.beginPath(); b.arc(R() * WW, HH - R() * 160, 6 + R() * 14, 0, 7); b.fill(); }
+  },
+  columns(b, WW, HH) {
+    b.fillStyle = 'rgba(230,240,235,0.07)';
+    for (let i = 0; i < 9; i++) {
+      const x = 30 + i * 110; b.fillRect(x, 40, 26, HH);
+      b.fillRect(x - 8, 34, 42, 10);
+      for (let k = 0; k < 3; k++) b.fillRect(x + 4 + k * 8, 50, 2, HH);
+    }
+    b.fillRect(0, 26, WW, 10);
+  },
+  embers(b, WW, HH, R) {
+    for (let i = 0; i < 9; i++) {
+      const x = R() * WW, y = HH * (0.3 + R() * 0.7);
+      const gl = b.createRadialGradient(x, y, 2, x, y, 70 + R() * 60);
+      gl.addColorStop(0, 'rgba(255,110,40,0.16)'); gl.addColorStop(1, 'rgba(255,110,40,0)');
+      b.fillStyle = gl; b.fillRect(x - 140, y - 140, 280, 280);
+    }
+    b.strokeStyle = 'rgba(255,140,60,0.08)'; b.lineWidth = 2;
+    for (let i = 0; i < 14; i++) { let x = R() * WW, y = R() * HH; b.beginPath(); b.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (R() - 0.5) * 60; y += R() * 40; b.lineTo(x, y); } b.stroke(); }
+  },
+  ship(b, WW, HH, R) {
+    // sea beyond the hull, a far-off reef, and masts rising from the deck
+    b.fillStyle = 'rgba(160,220,230,0.05)';
+    for (let i = 0; i < 8; i++) { b.beginPath(); b.ellipse(R() * WW, HH - 10, 60 + R() * 90, 30 + R() * 40, 0, Math.PI, 0); b.fill(); }
+    b.fillStyle = 'rgba(70,45,25,0.55)';
+    for (const x of [WW * 0.3, WW * 0.7]) {
+      b.fillRect(x - 5, 0, 10, 4.5 * T);
+      b.fillRect(x - 70, 1.2 * T, 140, 5);
+      b.fillStyle = 'rgba(220,210,180,0.12)'; b.beginPath(); b.moveTo(x - 64, 1.2 * T + 5); b.quadraticCurveTo(x, 3.2 * T, x + 64, 1.2 * T + 5); b.lineTo(x + 58, 3.5 * T); b.lineTo(x - 58, 3.5 * T); b.fill();
+      b.fillStyle = 'rgba(70,45,25,0.55)';
+    }
+    // inside the hull: ribs
+    b.fillStyle = 'rgba(90,60,30,0.18)';
+    for (let i = 0; i < 12; i++) b.fillRect(110 + i * 70, 4 * T, 10, HH);
+  },
+};
+
+/* Tile textures for solid rock. */
+const TILE_STYLES = {
+  brick(t, x, y, c, r, th) {
+    t.fillStyle = th.rock[0]; t.fillRect(x, y, T, T);
+    t.fillStyle = th.rock[1];
+    const off = r % 2 ? 0 : T / 2;
+    t.fillRect(x, y + T / 2 - 1, T, 2);
+    t.fillRect(x + ((off + 6) % T), y, 2, T / 2); t.fillRect(x + ((off + 18) % T), y + T / 2, 2, T / 2);
+    t.fillStyle = 'rgba(255,255,255,0.04)'; t.fillRect(x + 2, y + 2, T - 4, 3);
+  },
+  tiles(t, x, y, c, r, th) {
+    t.fillStyle = th.rock[1]; t.fillRect(x, y, T, T);
+    t.fillStyle = (c + r) % 2 ? th.rock[0] : '#55789a';
+    t.fillRect(x + 1, y + 1, T / 2 - 2, T / 2 - 2); t.fillRect(x + T / 2 + 1, y + T / 2 + 1, T / 2 - 2, T / 2 - 2);
+    t.fillStyle = (c + r) % 2 ? '#55789a' : th.rock[0];
+    t.fillRect(x + T / 2 + 1, y + 1, T / 2 - 2, T / 2 - 2); t.fillRect(x + 1, y + T / 2 + 1, T / 2 - 2, T / 2 - 2);
+    t.fillStyle = 'rgba(255,255,255,0.08)'; t.fillRect(x + 2, y + 2, 4, 2);
+  },
+  coral(t, x, y, c, r, th, R) {
+    t.fillStyle = th.rock[0]; t.fillRect(x, y, T, T);
+    for (let i = 0; i < 5; i++) { t.fillStyle = R() < 0.5 ? th.rock[1] : '#8f5a6c'; t.beginPath(); t.arc(x + R() * T, y + R() * T, 2 + R() * 4, 0, 7); t.fill(); }
+    t.fillStyle = 'rgba(255,220,230,0.08)'; for (let i = 0; i < 4; i++) t.fillRect(x + R() * T, y + R() * T, 1.5, 1.5);
+  },
+  marble(t, x, y, c, r, th, R) {
+    t.fillStyle = th.rock[0]; t.fillRect(x, y, T, T);
+    t.strokeStyle = 'rgba(120,130,125,0.35)'; t.lineWidth = 0.8;
+    t.beginPath(); let px = x + R() * T, py = y; t.moveTo(px, py); for (let k = 0; k < 3; k++) { px += (R() - 0.5) * 12; py += T / 3; t.lineTo(px, py); } t.stroke();
+    t.fillStyle = th.rock[1]; if (c % 2 === 0) t.fillRect(x, y, 1, T); t.fillRect(x, y + T - 1, T, 1);
+  },
+  basalt(t, x, y, c, r, th, R) {
+    t.fillStyle = th.rock[0]; t.fillRect(x, y, T, T);
+    t.fillStyle = th.rock[1]; t.beginPath(); t.moveTo(x + T / 2, y + 1); t.lineTo(x + T - 1, y + T / 3); t.lineTo(x + T - 1, y + T - 1); t.lineTo(x + 1, y + T - 1); t.lineTo(x + 1, y + T / 3); t.closePath(); t.fill();
+    if (R() < 0.25) { t.strokeStyle = 'rgba(255,120,40,0.55)'; t.lineWidth = 1; t.beginPath(); t.moveTo(x + R() * T, y + 3); t.lineTo(x + R() * T, y + T / 2); t.lineTo(x + R() * T, y + T - 3); t.stroke(); }
+  },
+  planks(t, x, y, c, r, th, R) {
+    t.fillStyle = th.rock[0]; t.fillRect(x, y, T, T);
+    t.fillStyle = th.rock[1];
+    for (let k = 0; k < 3; k++) t.fillRect(x, y + k * 8 + 7, T, 1.2); // plank seams
+    t.fillRect(x + ((r * 7 + c * 13) % T), y, 1.2, T);                 // butt joint
+    t.fillStyle = 'rgba(255,220,170,0.07)'; for (let k = 0; k < 3; k++) t.fillRect(x, y + k * 8 + 1, T, 1);
+    t.fillStyle = '#2a1a0c'; if (R() < 0.3) { t.beginPath(); t.arc(x + 4 + R() * 16, y + 4 + fl(R() * 3) * 8, 0.9, 0, 7); t.fill(); } // nail heads
+  },
+};
+
 function renderStatic(lv) {
   const WW = lv.W * T, HH = lv.H * T, S = Math.max(0.5, cv.width / WW);
+  const th = THEMES[lv.def.theme] || THEMES.nave;
   const layer = document.createElement('canvas');
   layer.width = Math.max(1, cv.width); layer.height = Math.max(1, Math.round(HH * S));
   const b = layer.getContext('2d'); b.scale(S, S);
   const t = b;
   const R = seeded(7);
   const grd = b.createLinearGradient(0, 0, 0, HH);
-  grd.addColorStop(0, '#12434b'); grd.addColorStop(0.5, '#0a2c34'); grd.addColorStop(1, '#03151a');
+  grd.addColorStop(0, th.bg[0]); grd.addColorStop(0.5, th.bg[1]); grd.addColorStop(1, th.bg[2]);
   b.fillStyle = grd; b.fillRect(0, 0, WW, HH);
-  // ruined arches
-  b.fillStyle = 'rgba(120,190,180,0.06)';
-  for (let i = 0; i < 6; i++) {
-    const x = 40 + i * 160, w = 110, top = 70 + (i % 2) * 40;
-    b.fillRect(x, top + 50, 16, HH); b.fillRect(x + w - 16, top + 50, 16, HH);
-    b.beginPath(); b.arc(x + w / 2, top + 55, w / 2, Math.PI, 0); b.arc(x + w / 2, top + 55, w / 2 - 16, 0, Math.PI, true); b.fill();
-  }
+  (BACKDROPS[th.deco] || BACKDROPS.arches)(b, WW, HH, R);
   // light shafts
   for (let i = 0; i < 5; i++) {
     const x = 80 + i * 200 + R() * 60;
@@ -46,33 +176,49 @@ function renderStatic(lv) {
   }
   for (let i = 0; i < 140; i++) { b.fillStyle = `rgba(200,255,245,${0.05 + R() * 0.12})`; b.fillRect(R() * WW, R() * HH, 1.5, 1.5); }
 
+  const style = TILE_STYLES[th.tile] || TILE_STYLES.brick;
+  const solid = (cc, rr) => cc < 0 || rr < 0 || cc >= lv.W || rr >= lv.H || (lv.tile[rr * lv.W + cc] === TILE.ROCK && !lv.outside[rr * lv.W + cc]);
   for (let r = 0; r < lv.H; r++) for (let c = 0; c < lv.W; c++) {
-    const k = lv.tile[r * lv.W + c], x = c * T, y = r * T;
-    const at = (cc, rr) => (cc < 0 || rr < 0 || cc >= lv.W || rr >= lv.H ? TILE.ROCK : lv.tile[rr * lv.W + cc]);
+    const i = r * lv.W + c, k = lv.tile[i], x = c * T, y = r * T;
+    if (lv.outside[i]) continue; // open sea: the backdrop shows through
     if (k === TILE.ROCK) {
-      t.fillStyle = '#28403f'; t.fillRect(x, y, T, T);
-      t.fillStyle = '#1b2d2e';
-      const off = r % 2 ? 0 : T / 2;
-      t.fillRect(x, y + T / 2 - 1, T, 2);
-      t.fillRect(x + ((off + 6) % T), y, 2, T / 2); t.fillRect(x + ((off + 18) % T), y + T / 2, 2, T / 2);
-      t.fillStyle = 'rgba(255,255,255,0.04)'; t.fillRect(x + 2, y + 2, T - 4, 3);
-      if (at(c, r - 1) !== TILE.ROCK) { // mossy, coral-flecked top edge
-        t.fillStyle = '#4f7d63'; t.fillRect(x, y, T, 4);
-        t.fillStyle = '#6aa57d'; t.fillRect(x, y, T, 2);
-        if (R() < 0.35) { t.fillStyle = R() < 0.5 ? '#ff8a6b' : '#f4c56a'; t.beginPath(); t.arc(x + 4 + R() * 16, y - 1, 2 + R() * 1.5, 0, 7); t.fill(); }
+      style(t, x, y, c, r, th, R);
+      if (!solid(c, r - 1) && !(r > 0 && lv.outside[i - lv.W])) { // lit top edge with growth
+        t.fillStyle = th.top[0]; t.fillRect(x, y, T, 4);
+        t.fillStyle = th.top[1]; t.fillRect(x, y, T, 2);
+        if (th.tile !== 'planks' && R() < 0.35) { t.fillStyle = R() < 0.5 ? '#ff8a6b' : '#f4c56a'; t.beginPath(); t.arc(x + 4 + R() * 16, y - 1, 2 + R() * 1.5, 0, 7); t.fill(); }
       }
-      if (at(c, r + 1) !== TILE.ROCK) { t.fillStyle = '#132223'; t.fillRect(x, y + T - 3, T, 3); }
+      if (!solid(c, r + 1)) { t.fillStyle = 'rgba(0,0,0,0.35)'; t.fillRect(x, y + T - 3, T, 3); }
+      // outer hull edge: dark tarred outline facing the sea
+      for (const [dc, dr, fx, fy, fw, fh] of [[-1, 0, 0, 0, 3, T], [1, 0, T - 3, 0, 3, T], [0, 1, 0, T - 3, T, 3]]) {
+        const cc = c + dc, rr = r + dr;
+        if (cc >= 0 && rr >= 0 && cc < lv.W && rr < lv.H && lv.outside[rr * lv.W + cc]) { t.fillStyle = '#1e140b'; t.fillRect(x + fx, y + fy, fw, fh); }
+      }
     } else if (k === TILE.LEDGE) {
-      t.fillStyle = '#7a5a35'; t.fillRect(x, y, T, 7);
-      t.fillStyle = '#a07a4a'; t.fillRect(x, y, T, 2);
-      t.fillStyle = '#4b3720'; t.fillRect(x, y + 6, T, 1.5); t.fillRect(x + (c % 2 ? 4 : 16), y + 7, 3, 6);
+      t.fillStyle = th.ledge[0]; t.fillRect(x, y, T, 7);
+      t.fillStyle = th.ledge[1]; t.fillRect(x, y, T, 2);
+      t.fillStyle = th.ledge[2]; t.fillRect(x, y + 6, T, 1.5); t.fillRect(x + (c % 2 ? 4 : 16), y + 7, 3, 6);
     } else if (k === TILE.LADDER) {
-      t.fillStyle = '#9c7b4b'; t.fillRect(x + 5, y, 2.5, T); t.fillRect(x + T - 7.5, y, 2.5, T);
-      t.fillStyle = '#c29a5e'; for (let i = 3; i < T; i += 7) t.fillRect(x + 5, y + i, T - 10, 2);
+      if (th.rope) { // rope ladder
+        t.strokeStyle = th.ladder[1]; t.lineWidth = 1.5;
+        t.beginPath(); t.moveTo(x + 6, y); t.quadraticCurveTo(x + 5, y + T / 2, x + 6, y + T); t.moveTo(x + T - 6, y); t.quadraticCurveTo(x + T - 5, y + T / 2, x + T - 6, y + T); t.stroke();
+        t.fillStyle = th.ladder[0]; for (let j = 4; j < T; j += 8) t.fillRect(x + 6, y + j, T - 12, 2.5);
+      } else {
+        t.fillStyle = th.ladder[0]; t.fillRect(x + 5, y, 2.5, T); t.fillRect(x + T - 7.5, y, 2.5, T);
+        t.fillStyle = th.ladder[1]; for (let j = 3; j < T; j += 7) t.fillRect(x + 5, y + j, T - 10, 2);
+      }
     }
+  }
+  // hull breaches: jagged broken planks around the hole
+  for (const h of lv.breaches) {
+    const x = h.c * T, y = h.r * T;
+    t.fillStyle = 'rgba(0,0,0,0.5)'; t.fillRect(x, y, T, T);
+    t.fillStyle = th.rock[0];
+    for (let j = 0; j < 4; j++) { t.beginPath(); t.moveTo(x, y + j * 6); t.lineTo(x + 6 + R() * 8, y + j * 6 + 3); t.lineTo(x, y + j * 6 + 6); t.fill(); }
   }
   lv.layer = layer;
   lv.waterGrad = null;
+  lv.theme = th;
 }
 
 /* Pearl glow, drawn once and stamped for every pearl. */
@@ -106,12 +252,14 @@ function render() {
   for (const e of g.pearls) drawPearl(g, e);
   for (const h of g.hooks) drawHook(h);
   for (const b of g.bells) drawBell(g, b);
+  drawCreatures(g);
+  for (const h of lv.breaches) drawBreach(g, h);
   for (const p of g.players) { if (p.jet > 0 || p.netJet) drawJet(p); drawDiver(g, p); }
   drawParts(g);
   // one water pass: tint everything below the surface, then the shining edge
   if (!lv.waterGrad) {
     lv.waterGrad = ctx.createLinearGradient(0, 0, 0, HH);
-    lv.waterGrad.addColorStop(0, 'rgba(30,150,165,0.30)'); lv.waterGrad.addColorStop(1, 'rgba(2,30,50,0.55)');
+    lv.waterGrad.addColorStop(0, lv.theme.water[0]); lv.waterGrad.addColorStop(1, lv.theme.water[1]);
   }
   const pts = surfacePoints(g);
   ctx.beginPath(); ctx.moveTo(0, HH);
@@ -120,7 +268,7 @@ function render() {
   ctx.fillStyle = lv.waterGrad; ctx.fill();
   ctx.beginPath();
   for (let i = 0; i < pts.length; i += 2) i ? ctx.lineTo(pts[i], pts[i + 1]) : ctx.moveTo(pts[i], pts[i + 1]);
-  ctx.strokeStyle = 'rgba(190,255,248,0.7)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.strokeStyle = lv.theme.edge; ctx.lineWidth = 1.5; ctx.stroke();
   for (const p of g.players) drawTag(g, p);
   drawTexts(g);
   drawBanner(g);
@@ -238,6 +386,18 @@ function drawBell(g, b) {
   ctx.beginPath(); ctx.arc(b.x, b.y + 6, b.r + wob, Math.PI, 0); ctx.lineTo(b.x + b.r + wob, b.y + 14); ctx.lineTo(b.x - b.r - wob, b.y + 14); ctx.closePath();
   ctx.fill(); ctx.stroke();
   ctx.fillStyle = `rgba(200,240,255,${0.9 * a})`; ctx.fillRect(b.x - 18, b.y + 18, 36 * (b.t / b.max), 3);
+}
+
+/* Sea pours in through a hull breach while it is above the waterline; bubbles once it is under. */
+function drawBreach(g, h) {
+  const x = h.c * T + (h.c < g.lv.W / 2 ? 2 : T - 2), y = h.r * T + T / 2, d = h.c < g.lv.W / 2 ? 1 : -1, surf = g.surf[h.c];
+  if (y < surf) {
+    ctx.strokeStyle = 'rgba(170,230,240,0.55)'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(x, y);
+    const fall = surf - y, wob = Math.sin(g.time * 9) * 1.5;
+    ctx.quadraticCurveTo(x + d * 30, y + 4 + wob, x + d * 44, Math.min(y + fall, y + 400)); ctx.stroke();
+    ctx.strokeStyle = 'rgba(230,255,255,0.5)'; ctx.lineWidth = 1.5; ctx.stroke();
+  } else if (Math.random() < 0.3) spawnPart(g, 'bubble', x + d * 4, y, d * 20, -30);
 }
 
 function drawJet(p) {

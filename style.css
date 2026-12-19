@@ -138,6 +138,8 @@ input, select { font: 500 16px Rubik, sans-serif; min-height: 42px; padding: 0 1
 #touch .pad [data-k="r"] { grid-column: 3; grid-row: 2; }
 #touch button { border-radius: 14px; border: 1px solid #2c6a72; background: #0d3a42; color: #e6f6f2; font: 700 20px "Chakra Petch", sans-serif; touch-action: none; }
 #touch button.on { background: #1d6a74; }
+#touch .btns { display: flex; gap: 10px; align-items: flex-end; }
+#touch .jump { width: 76px; height: 76px; border-radius: 50%; font-size: 15px; }
 #touch .act { width: 110px; height: 110px; border-radius: 50%; background: var(--coral); color: #2a120b; font-size: 18px; }
 
 /* guide */
@@ -200,3 +202,35 @@ input, select { font: 500 16px Rubik, sans-serif; min-height: 42px; padding: 0 1
 #tip { position: fixed; z-index: 50; max-width: min(380px, calc(100vw - 12px)); padding: 10px 12px; border-radius: 10px;
   background: #f2fbf8; color: #062126; font: 14px/1.4 Rubik, sans-serif; white-space: pre-line; pointer-events: none;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45); }
+
+/* ---------- phones (set by ui.js: touch screen, small) ---------- */
+body.phone { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+body.phone:not(.demo) .head { display: none; }
+body.phone:not(.demo) #play { padding: 4px; gap: 4px; }
+body.phone #hud { gap: 4px; flex-wrap: nowrap; overflow: hidden; }
+body.phone .stat { padding: 2px 6px; border-radius: 8px; }
+body.phone .stat span { font-size: 10px; }
+body.phone .stat b { font-size: 14px; }
+body.phone .goal { min-width: 90px; flex: 0 1 120px; }
+body.phone #cards { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow: hidden; }
+body.phone .card { flex: 1 0 120px; font-size: 11px; padding: 2px 6px; }
+body.phone .card:not(.mine) { display: none; }
+body.phone .tools .btn { min-height: 30px; padding: 0 8px; font-size: 12px; }
+body.phone #fsBtn { display: none; }
+body.phone #frame { padding: 4px; border-radius: 10px; }
+body.phone #stage { border-radius: 7px; }
+body.phone #touch button { font-size: 18px; }
+body.phone #touch .pad { grid-template-columns: repeat(3, 54px); grid-template-rows: repeat(2, 54px); }
+
+/* Landscape phone: the controls float over the bottom corners of the game. */
+@media (orientation: landscape) {
+  body.phone #touch { position: fixed; left: 0; right: 0; bottom: 0; max-width: none; z-index: 10; pointer-events: none;
+    padding: 0 max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+  body.phone #touch .pad, body.phone #touch .btns { pointer-events: auto; opacity: 0.6; }
+  body.phone #touch .act { width: 84px; height: 84px; }
+  body.phone #touch .jump { width: 62px; height: 62px; }
+}
+/* Upright phone: suggest turning it; it still plays with the controls below. */
+#rotate { position: fixed; inset: auto 8px 8px 8px; z-index: 30; display: grid; gap: 8px; justify-items: center; text-align: center;
+  padding: 14px; border-radius: 14px; background: rgba(7, 38, 45, 0.97); border: 1px solid #2a6670; color: #e6f6f2; }
+@media (orientation: landscape) { #rotate { display: none; } }

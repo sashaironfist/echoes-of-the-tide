@@ -63,7 +63,7 @@ async function netHost(isPublic, me, settings) {
   const self = await room.getSelf();
   Object.assign(NET, {
     room, role: 'host', code, isPublic, selfId: self.peerId, hostId: self.peerId, started: false, inputs: {},
-    settings: { mode: settings.mode, minutes: settings.minutes, level: settings.level, diff: settings.diff || 'normal', custom: settings.custom || null },
+    settings: { mode: settings.mode, minutes: settings.minutes, level: settings.level, diff: settings.diff || 'normal', custom: settings.custom || null, flood: !!settings.flood, creatures: !!settings.creatures },
     seats: [
       { kind: 'host', peer: self.peerId, name: cleanName(me.name), role: cleanRole(me.role) },
       { kind: 'off', role: 'anchor' }, { kind: 'off', role: 'harpoon' }, { kind: 'off', role: 'pump' },
@@ -195,6 +195,7 @@ async function netJoin(code, me) {
     NET.settings = {
       mode: MODES[d.settings.mode] ? d.settings.mode : 'coop', minutes: clamp(d.settings.minutes | 0, 1, 15), level: d.settings.level,
       diff: DIFFICULTIES[d.settings.diff] ? d.settings.diff : 'normal', custom: d.settings.custom && typeof d.settings.custom === 'object' ? d.settings.custom : null,
+      flood: !!d.settings.flood, creatures: !!d.settings.creatures,
     };
     NET.seats = d.seats.slice(0, 4).map(s => ({ kind: ['host', 'peer', 'bot', 'off'].includes(s.kind) ? s.kind : 'off', peer: s.peer || null, name: cleanName(s.name), role: cleanRole(s.role) }));
     const wasStarted = NET.started;
@@ -232,7 +233,7 @@ function onlineSlots(seats) {
 function startOnlineMatch(payload) {
   const st = payload.settings || {};
   const diff = resolveDifficulty(DIFFICULTIES[st.diff] ? st.diff : 'normal', st.custom); // clamped, safe from either side
-  const g = newMatch({ mode: MODES[st.mode] ? st.mode : 'coop', minutes: clamp(st.minutes | 0, 1, 15) || 4, level: st.level, diff, slots: onlineSlots(payload.seats) }, false, { net: NET.role });
+  const g = newMatch({ mode: MODES[st.mode] ? st.mode : 'coop', minutes: clamp(st.minutes | 0, 1, 15) || 4, level: st.level, diff, flood: !!st.flood, creatures: !!st.creatures, slots: onlineSlots(payload.seats) }, false, { net: NET.role });
   g.me = g.players.find(p => p.peer && p.peer === NET.selfId) || null;
   NET.inputs = {}; NET.ap = 0; NET.actPrev = false; NET.snapT = 0; NET.lastIn = '';
   return g;
@@ -250,6 +251,9 @@ function hostSnapshot(g, dt) {
     P: g.players.map(p => [r1(p.x), r1(p.y), Math.round(p.vx), Math.round(p.vy), p.face, Math.round(p.o2), p.carry, p.banked,
       (p.stranded ? 1 : 0) | (p.climbing ? 2 : 0) | (p.onGround ? 4 : 0) | (p.stun > 0 ? 8 : 0) | (p.tug ? 16 : 0) | (p.bot ? 32 : 0) | (p.jet > 0 ? 64 : 0),
       r1(p.cd), p.grabbed, p.rescues, CTX_KINDS.indexOf(p.ctx.k), p.uses]),
+    fd: r1(g.flood),
+    F: g.foes.map(e => [r1(e.x), r1(e.y), e.dir, r1(e.lunge), r1(e.aim), e.dry ? 1 : 0]),
+    Q: g.shots.map(s => [r1(s.x), r1(s.y), Math.round(s.vx)]),
     B: g.bells.map(b => [Math.round(b.x), Math.round(b.y), b.r, r1(b.t), b.max]),
     E: g.pearls.map(e => [r1(e.x), r1(e.y), Math.round(e.ph * 100) / 100]),
     H: g.hooks.map(h => [r1(h.x), r1(h.y), g.players.indexOf(h.owner)]),
@@ -267,7 +271,9 @@ function applySnap(d) {
   if (!g || g.net !== 'client' || !d || !Array.isArray(d.P)) return;
   if (g.state !== 'over') g.state = d.st === 'over' ? 'play' : d.st;
   g.countdown = +d.cd || 0; g.timeLeft = +d.tl || 0; g.level = d.lv | 0; g.tideDir = d.td < 0 ? -1 : 1; g.tideT = +d.tt || 0;
-  g.chan = d.ch || g.chan; g.teamBank = d.tb | 0;
+  g.chan = d.ch || g.chan; g.teamBank = d.tb | 0; g.flood = +d.fd || 0;
+  if (Array.isArray(d.F)) d.F.forEach((a, i) => { const e = g.foes[i]; if (e && Array.isArray(a)) Object.assign(e, { x: +a[0], y: +a[1], dir: a[2] < 0 ? -1 : 1, lunge: +a[3] || 0, aim: +a[4] || 0, dry: !!a[5] }); });
+  if (Array.isArray(d.Q)) g.shots = d.Q.slice(0, 40).map(a => ({ x: +a[0], y: +a[1], vx: +a[2] || 0, vy: 0, t: 1 }));
   if (Math.abs(g.time - d.tm) > 0.5) g.time = +d.tm || g.time;
   d.P.forEach((a, i) => {
     const p = g.players[i]; if (!p || !Array.isArray(a)) return;
@@ -324,6 +330,7 @@ function clientTick(g, dt) {
   }
   for (const z of g.zones) z.t = Math.max(0, z.t - dt);
   for (const b of g.bells) b.t = Math.max(0, b.t - dt);
+  for (const e of g.foes) e.t += dt; // animation only; the host moves them
   for (const p of g.players) {
     const s = g.surf[colAt(p.cx)];
     p.inWater = p.cy > s; p.headUnder = p.y + 6 > s; p.anim += dt;
