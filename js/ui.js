@@ -9,7 +9,7 @@
 
   /* ---------- settings ---------- */
   const DEFAULTS = {
-    name: '', role: 'pump', mode: 'coop', minutes: 4, level: LEVELS[0].id,
+    name: '', role: 'pump', mode: 'coop', minutes: 4, level: LEVELS[0].id, diff: 'normal', custom: customDefaults(),
     slots: [
       { src: coarse ? 'touch' : 'kb1', role: 'pump' }, { src: 'kb2', role: 'anchor' },
       { src: 'bot', role: 'harpoon' }, { src: 'off', role: 'pump' },
@@ -19,7 +19,13 @@
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(STORE));
-      if (s && Array.isArray(s.slots) && s.slots.length === 4) return { ...DEFAULTS, ...s };
+      if (s && Array.isArray(s.slots) && s.slots.length === 4) {
+        const out = { ...DEFAULTS, ...s, custom: { ...customDefaults(), ...(s.custom || {}) } };
+        if (!DIFFICULTIES[out.diff]) out.diff = 'normal';
+        if (!ROLES[out.role]) out.role = 'pump';
+        out.slots.forEach(sl => { if (!ROLES[sl.role]) sl.role = 'pump'; });
+        return out;
+      }
     } catch (e) { /* storage unavailable */ }
     return structuredClone(DEFAULTS);
   }
@@ -27,7 +33,19 @@
   const me = () => ({ name: S.name || 'Diver', role: S.role });
 
   let paused = false;
-  let screen = 'home';
+  let screen = 'home', customReturn = 'home';
+  const diffNow = () => resolveDifficulty(S.diff, S.custom);
+  const DIFF_OPTS = () => Object.entries(DIFFICULTIES).map(([v, d]) => ({ v, t: d.name })).concat([{ v: '__edit', t: 'Edit custom rules…' }]);
+  function pickDiff(v, from) {
+    if (v === '__edit') { customReturn = from; go('custom'); return; }
+    S.diff = v; save();
+    if (from === 'room') hostSetting('diff', v);
+    draw();
+  }
+  function customSummary(c) {
+    const r = resolveDifficulty('custom', c);
+    return `Custom: ${r.minutes} min, a pearl every ${r.pearlInterval} s, tide every ${r.tideInterval} s, oxygen −${r.o2Drain}/s, cooldowns ×${r.cdScale}, ${r.gadgetUses ? r.gadgetUses + ' gadget uses' : 'unlimited gadgets'}, quota ×${r.quotaScale}, versus to ${r.versusTarget}.`;
+  }
 
   /* ---------- small UI helpers ---------- */
   function seg(el, opts, cur, on, disabled) {
@@ -44,7 +62,7 @@
   function show(id, on) { $(id).classList.toggle('hide', !on); }
   function go(name) {
     screen = name;
-    for (const s of ['Home', 'Local', 'Online', 'Room']) show(`scr${s}`, s.toLowerCase() === name);
+    for (const s of ['Home', 'Local', 'Online', 'Room', 'Custom']) show(`scr${s}`, s.toLowerCase() === name);
     show('lobby', true);
     draw();
   }
@@ -53,11 +71,32 @@
   function drawHome() {
     $('nameIn').value = S.name;
     seg($('roleSeg'), roleIds.map(r => ({ v: r, t: ROLES[r].name })), S.role, v => { S.role = v; save(); drawHome(); });
+    seg($('diffSeg'), DIFF_OPTS(), S.diff, v => pickDiff(v, 'home'));
+    $('diffBlurb').textContent = S.diff === 'custom' ? customSummary(S.custom) : DIFFICULTIES[S.diff].blurb;
   }
+  function drawCustom() {
+    const r = resolveDifficulty('custom', S.custom);
+    $('customFields').innerHTML = CUSTOM_FIELDS.map(f => `
+      <label class="field"><span>${esc(f.label)}${f.unit ? ` (${esc(f.unit)})` : ''}</span>
+        <input type="number" id="cf-${f.k}" data-k="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${r[f.k]}" inputmode="decimal"></label>`).join('');
+  }
+  $('customFields').addEventListener('change', e => {
+    const k = e.target.dataset.k; if (!k) return;
+    S.custom[k] = Number(e.target.value);
+    S.custom = resolveDifficulty('custom', S.custom); // clamp to the allowed range
+    e.target.value = S.custom[k];
+    S.diff = 'custom'; save();
+  });
+  $('customDone').onclick = () => {
+    if (customReturn === 'room' && NET.role === 'host') { hostSetting('custom', S.custom); hostSetting('diff', 'custom'); }
+    go(customReturn);
+  };
+  $('customReset').onclick = () => { S.custom = customDefaults(); save(); drawCustom(); };
   function drawLocal() {
     seg($('modeSeg'), MODE_OPTS(), S.mode, v => { S.mode = v; save(); drawLocal(); });
     seg($('lenSeg'), LEN_OPTS, S.minutes, v => { S.minutes = +v; save(); drawLocal(); });
     seg($('levelSeg'), LEVEL_OPTS(), S.level, v => { S.level = v; save(); drawLocal(); });
+    seg($('lDiffSeg'), DIFF_OPTS(), S.diff, v => pickDiff(v, 'local'));
     $('modeBlurb').textContent = MODES[S.mode].blurb;
     $('slots').innerHTML = S.slots.map((s, i) => `
       <div class="slot${s.src === 'off' ? ' off' : ''}" style="--pc:${COLORS[i]}">
@@ -87,7 +126,7 @@
     $('roomList').innerHTML = !NET.lobby ? '<p class="note">Connecting to the room list…</p>'
       : list.length ? list.map(r => `
         <div class="roomrow">
-          <div><b>${esc(r.name)}</b><small>${esc(MODES[r.mode].name)} · ${esc((LEVELS.find(l => l.id === r.level) || LEVELS[0]).name)} · ${r.minutes} min</small></div>
+          <div><b>${esc(r.name)}</b><small>${esc(MODES[r.mode].name)} · ${esc(DIFFICULTIES[r.diff].name)} · ${esc((LEVELS.find(l => l.id === r.level) || LEVELS[0]).name)} · ${r.minutes} min</small></div>
           <span>${r.people} in · ${r.started ? 'mid-dive' : `${r.open} open`}</span>
           <button class="btn" type="button" data-code="${esc(r.code)}"${r.started || !r.open ? ' disabled' : ''}>Join</button>
         </div>`).join('')
@@ -105,6 +144,9 @@
     seg($('rModeSeg'), MODE_OPTS(), st.mode, v => hostSetting('mode', v), !host);
     seg($('rLenSeg'), LEN_OPTS, st.minutes, v => hostSetting('minutes', +v), !host);
     seg($('rLevelSeg'), LEVEL_OPTS(), st.level, v => hostSetting('level', v), !host);
+    const dOpts = host ? DIFF_OPTS() : Object.entries(DIFFICULTIES).map(([v, d]) => ({ v, t: d.name }));
+    seg($('rDiffSeg'), dOpts, st.diff || 'normal', v => pickDiff(v, 'room'), !host);
+    $('rDiffNote').textContent = st.diff === 'custom' ? customSummary(st.custom) : (DIFFICULTIES[st.diff] || DIFFICULTIES.normal).blurb;
     $('roomSeats').innerHTML = (NET.seats.length ? NET.seats : [{ kind: 'off' }, { kind: 'off' }, { kind: 'off' }, { kind: 'off' }]).map((s, i) => {
       const mine = s.peer && s.peer === NET.selfId;
       const who = s.kind === 'host' || s.kind === 'peer' ? `${esc(s.name)}${mine ? ' (you)' : ''}${s.kind === 'host' ? ' · host' : ''}`
@@ -135,6 +177,7 @@
     else if (screen === 'local') drawLocal();
     else if (screen === 'online') drawRooms();
     else if (screen === 'room') drawRoom();
+    else if (screen === 'custom') drawCustom();
   }
   NET.onChange = () => { if (screen === 'room') drawRoom(); };
   NET.onRooms = () => { if (screen === 'online') drawRooms(); };
@@ -179,7 +222,8 @@
       }
       c.el.classList.toggle('out', p.stranded);
       setText(c.info, c.last, 'i', p.stranded ? 'Out of air' : `${p.carry} carried · ${p.banked} banked`);
-      setText(c.gad, c.last, 'g', p.cd > 0 ? `${p.role.name} ${Math.ceil(p.cd)}s` : `${p.role.name} ready`);
+      const left = p.uses >= 0 ? ` · ${p.uses} left` : '';
+      setText(c.gad, c.last, 'g', p.uses === 0 ? `${p.role.name} spent` : p.cd > 0 ? `${p.role.name} ${Math.ceil(p.cd)}s${left}` : `${p.role.name} ready${left}`);
     });
   }
 
@@ -213,7 +257,7 @@
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
   let lastLocal = null;
-  function playLocal(settings) { lastLocal = settings; beginMatch(() => newMatch(settings, false)); }
+  function playLocal(settings) { settings.diff = diffNow(); lastLocal = settings; beginMatch(() => newMatch(settings, false)); }
   const solo = () => playLocal({ mode: 'coop', minutes: S.minutes, level: S.level, slots: [{ src: 'any', role: S.role }, { src: 'off', role: 'pump' }, { src: 'off', role: 'pump' }, { src: 'off', role: 'pump' }] });
   const soloBots = () => playLocal({ mode: 'versus', minutes: S.minutes, level: S.level, slots: [{ src: 'any', role: S.role }, ...roleIds.concat(roleIds).filter(r => r !== S.role).slice(0, 3).map(r => ({ src: 'bot', role: r }))] });
 

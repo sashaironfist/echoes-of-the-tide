@@ -56,6 +56,24 @@ Esc opens the menu (and pauses local games), M mutes, and the Full screen button
 | Pump | Lowers the water one tier in a local zone for 6 s |
 | Anchor | Locks the local water level for 5 s, making a bridge or a safe air pocket |
 | Harpoon | Reels in a pearl from across a gap, or tugs a diver to you (and rescues a downed teammate) |
+| Magnet | Pulls every pearl within reach straight to you, even through walls |
+| Jet | A burst of speed in the direction you hold: cross gaps or rocket out of deep water |
+| Air Bell | Drops a bell of air for 8 s; anyone inside refills their tank |
+| Shock | Pulse around you: stuns rivals and knocks pearls loose (versus), or revives downed teammates (co-op) |
+
+## Difficulty
+
+| Setting | Easy | Normal | Hard |
+|---|---|---|---|
+| Oxygen lost per second underwater | 5 | 7.5 | 10.5 |
+| Tide shifts every | 20 s | 15 s | 10 s |
+| New pearl every | 5.5 s | 7.5 s | 9.5 s |
+| Co-op quota | ×0.75 | ×1 | ×1.25 |
+| Versus target | 4 | 5 | 6 |
+| Gadget cooldowns | ×0.75 | ×1 | ×1.3 |
+| Bots | Gentle | Normal | Sharp |
+
+**Custom** lets you set each of these yourself, plus the time limit (1–15 min), extra pearls in play, and a limit on gadget uses per diver. Choose *Edit custom rules…* next to Difficulty. Online, the host's rules apply to everyone.
 
 ## Project layout and extending it
 
@@ -63,7 +81,7 @@ Each system is a registry you can add to without touching the rest:
 
 | File | What it holds | To extend |
 |---|---|---|
-| `js/config.js` | All tuning numbers | Change balance here |
+| `js/config.js` | All tuning numbers, difficulty presets, custom-rule ranges | Add a preset to `DIFFICULTIES` or a field to `CUSTOM_FIELDS` |
 | `js/levels.js` | ASCII dungeon maps (legend at top of file) | Push a new map onto `LEVELS`; the lobby lists it |
 | `js/roles.js` | Roles and gadgets (`use` and `bot` hooks) | Add an entry to `ROLES` |
 | `js/modes.js` | Game modes (`setup`, `check`, `timeUp`, `status`) | Add an entry to `MODES` |

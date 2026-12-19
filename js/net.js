@@ -63,7 +63,7 @@ async function netHost(isPublic, me, settings) {
   const self = await room.getSelf();
   Object.assign(NET, {
     room, role: 'host', code, isPublic, selfId: self.peerId, hostId: self.peerId, started: false, inputs: {},
-    settings: { mode: settings.mode, minutes: settings.minutes, level: settings.level },
+    settings: { mode: settings.mode, minutes: settings.minutes, level: settings.level, diff: settings.diff || 'normal', custom: settings.custom || null },
     seats: [
       { kind: 'host', peer: self.peerId, name: cleanName(me.name), role: cleanRole(me.role) },
       { kind: 'off', role: 'anchor' }, { kind: 'off', role: 'harpoon' }, { kind: 'off', role: 'pump' },
@@ -147,7 +147,7 @@ function sendAd(target) {
   if (NET.role !== 'host' || !NET.isPublic || !NET.lobbyAct) return;
   const host = NET.seats[0];
   const ad = {
-    code: NET.code, name: `${host.name}'s room`, mode: NET.settings.mode, level: NET.settings.level, minutes: NET.settings.minutes,
+    code: NET.code, name: `${host.name}'s room`, mode: NET.settings.mode, diff: NET.settings.diff, level: NET.settings.level, minutes: NET.settings.minutes,
     people: NET.seats.filter(s => s.kind === 'host' || s.kind === 'peer').length,
     open: NET.seats.filter(s => s.kind === 'off' || s.kind === 'bot').length, started: NET.started,
   };
@@ -162,7 +162,7 @@ async function netBrowse() {
     if (!d || !d.code) return;
     NET.ads[cleanCode(d.code)] = {
       code: cleanCode(d.code), name: cleanName(String(d.name || '').replace(/'s room$/, '')) + "'s room",
-      mode: MODES[d.mode] ? d.mode : 'coop', level: d.level, minutes: d.minutes | 0,
+      mode: MODES[d.mode] ? d.mode : 'coop', diff: DIFFICULTIES[d.diff] ? d.diff : 'normal', level: d.level, minutes: d.minutes | 0,
       people: d.people | 0, open: d.open | 0, started: !!d.started, peer: peerId, seen: Date.now(),
     };
     NET.onRooms();
@@ -192,7 +192,10 @@ async function netJoin(code, me) {
   act.lobby.onMessage((d, { peerId }) => {
     if (!d || !Array.isArray(d.seats)) return;
     NET.hostId = peerId; NET.isPublic = !!d.pub;
-    NET.settings = { mode: MODES[d.settings.mode] ? d.settings.mode : 'coop', minutes: clamp(d.settings.minutes | 0, 3, 5), level: d.settings.level };
+    NET.settings = {
+      mode: MODES[d.settings.mode] ? d.settings.mode : 'coop', minutes: clamp(d.settings.minutes | 0, 1, 15), level: d.settings.level,
+      diff: DIFFICULTIES[d.settings.diff] ? d.settings.diff : 'normal', custom: d.settings.custom && typeof d.settings.custom === 'object' ? d.settings.custom : null,
+    };
     NET.seats = d.seats.slice(0, 4).map(s => ({ kind: ['host', 'peer', 'bot', 'off'].includes(s.kind) ? s.kind : 'off', peer: s.peer || null, name: cleanName(s.name), role: cleanRole(s.role) }));
     const wasStarted = NET.started;
     NET.started = !!d.started;
@@ -227,7 +230,9 @@ function onlineSlots(seats) {
   });
 }
 function startOnlineMatch(payload) {
-  const g = newMatch({ ...payload.settings, slots: onlineSlots(payload.seats) }, false, { net: NET.role });
+  const st = payload.settings || {};
+  const diff = resolveDifficulty(DIFFICULTIES[st.diff] ? st.diff : 'normal', st.custom); // clamped, safe from either side
+  const g = newMatch({ mode: MODES[st.mode] ? st.mode : 'coop', minutes: clamp(st.minutes | 0, 1, 15) || 4, level: st.level, diff, slots: onlineSlots(payload.seats) }, false, { net: NET.role });
   g.me = g.players.find(p => p.peer && p.peer === NET.selfId) || null;
   NET.inputs = {}; NET.ap = 0; NET.actPrev = false; NET.snapT = 0; NET.lastIn = '';
   return g;
@@ -243,8 +248,9 @@ function hostSnapshot(g, dt) {
   const d = {
     st: g.state, cd: r1(g.countdown), tl: r1(g.timeLeft), tm: r1(g.time), lv: g.level, td: g.tideDir, tt: r1(g.tideT), ch: g.chan, tb: g.teamBank,
     P: g.players.map(p => [r1(p.x), r1(p.y), Math.round(p.vx), Math.round(p.vy), p.face, Math.round(p.o2), p.carry, p.banked,
-      (p.stranded ? 1 : 0) | (p.climbing ? 2 : 0) | (p.onGround ? 4 : 0) | (p.stun > 0 ? 8 : 0) | (p.tug ? 16 : 0) | (p.bot ? 32 : 0),
-      r1(p.cd), p.grabbed, p.rescues, CTX_KINDS.indexOf(p.ctx.k)]),
+      (p.stranded ? 1 : 0) | (p.climbing ? 2 : 0) | (p.onGround ? 4 : 0) | (p.stun > 0 ? 8 : 0) | (p.tug ? 16 : 0) | (p.bot ? 32 : 0) | (p.jet > 0 ? 64 : 0),
+      r1(p.cd), p.grabbed, p.rescues, CTX_KINDS.indexOf(p.ctx.k), p.uses]),
+    B: g.bells.map(b => [Math.round(b.x), Math.round(b.y), b.r, r1(b.t), b.max]),
     E: g.pearls.map(e => [r1(e.x), r1(e.y), Math.round(e.ph * 100) / 100]),
     H: g.hooks.map(h => [r1(h.x), r1(h.y), g.players.indexOf(h.owner)]),
     Z: g.zones.map(z => [z.type === 'pump' ? 0 : 1, z.c0, z.c1, r1(z.t), z.max, Math.round(z.lockY || 0)]),
@@ -265,11 +271,11 @@ function applySnap(d) {
   if (Math.abs(g.time - d.tm) > 0.5) g.time = +d.tm || g.time;
   d.P.forEach((a, i) => {
     const p = g.players[i]; if (!p || !Array.isArray(a)) return;
-    const [x, y, vx, vy, face, o2, carry, banked, f, cd, gr, rs, ck] = a;
-    Object.assign(p, { o2, carry, banked, cd, grabbed: gr, rescues: rs, stranded: !!(f & 1), netStun: !!(f & 8), netTug: !!(f & 16), bot: !!(f & 32) });
+    const [x, y, vx, vy, face, o2, carry, banked, f, cd, gr, rs, ck, uses] = a;
+    Object.assign(p, { o2, carry, banked, cd, grabbed: gr, rescues: rs, uses: uses | 0, stranded: !!(f & 1), netStun: !!(f & 8), netTug: !!(f & 16), bot: !!(f & 32), netJet: !!(f & 64) });
     p.ctx = { k: CTX_KINDS[ck] || 'gadget' };
     p.snapAge = 0;
-    const predicted = p === g.me && !p.stranded && !p.netStun && !p.netTug;
+    const predicted = p === g.me && !p.stranded && !p.netStun && !p.netTug && !p.netJet;
     if (predicted) {
       const ex = x - p.x, ey = y - p.y, e2 = ex * ex + ey * ey;
       if (e2 > 96 * 96) { p.x = x; p.y = y; p.vx = vx; p.vy = vy; }
@@ -286,6 +292,7 @@ function applySnap(d) {
     return { x: far ? a[0] : o.x, y: far ? a[1] : o.y, tx: a[0], ty: a[1], ph: +a[2] || 0, reel: null };
   });
   g.hooks = (d.H || []).map(a => ({ x: a[0], y: a[1], owner: g.players[a[2]] })).filter(h => h.owner);
+  g.bells = (d.B || []).map(a => ({ x: +a[0], y: +a[1], r: clamp(+a[2] || 30, 10, 60), t: +a[3] || 0, max: +a[4] || 8 }));
   g.zones = (d.Z || []).map(a => ({ type: a[0] ? 'anchor' : 'pump', c0: a[1], c1: a[2], t: a[3], max: a[4], lockY: a[5] }));
   (d.L || []).forEach((v, i) => { if (g.lv.levers[i]) g.lv.levers[i].anim = +v || 0; });
   for (const e of d.X || []) {
@@ -316,11 +323,12 @@ function clientTick(g, dt) {
     if (n < g.lastCount && n > 0) { g.lastCount = n; sfx('count'); }
   }
   for (const z of g.zones) z.t = Math.max(0, z.t - dt);
+  for (const b of g.bells) b.t = Math.max(0, b.t - dt);
   for (const p of g.players) {
     const s = g.surf[colAt(p.cx)];
     p.inWater = p.cy > s; p.headUnder = p.y + 6 > s; p.anim += dt;
     p.snapAge = (p.snapAge || 0) + dt;
-    if (p === g.me && g.state === 'play' && !p.stranded && !p.netStun && !p.netTug) {
+    if (p === g.me && g.state === 'play' && !p.stranded && !p.netStun && !p.netTug && !p.netJet) {
       const raw = p.ctrl.read(g, p, dt);
       p.inp = { x: raw.x, y: raw.y, act: false };
       p.dropT = Math.max(0, p.dropT - dt);

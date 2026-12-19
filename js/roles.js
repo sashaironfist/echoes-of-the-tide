@@ -67,4 +67,89 @@ const ROLES = {
       return false;
     },
   },
+
+  magnet: {
+    name: 'Magnet', tint: '#b4f05a', cd: 10,
+    blurb: 'Pulls every pearl within reach straight to you, even through walls.',
+    radius: 150,
+    use(g, p) {
+      let n = 0;
+      for (const e of g.pearls) {
+        if (e.reel || e.pull || Math.hypot(e.x - p.cx, e.y - p.cy) > this.radius) continue;
+        freePearl(e); e.pull = { by: p, t: 1.2 }; n++;
+      }
+      sfx('anchor');
+      spawnPart(g, 'ring', p.cx, p.cy, 0, 0, this.tint);
+      floatText(g, p.cx, p.y - 14, n ? `Magnet ×${n}` : 'Magnet', this.tint);
+      return true;
+    },
+    bot(g, p) {
+      let n = 0;
+      for (const e of g.pearls) {
+        const d = Math.hypot(e.x - p.cx, e.y - p.cy);
+        if (!e.reel && d > 40 && d < this.radius) n++;
+      }
+      return n >= 1;
+    },
+  },
+
+  jet: {
+    name: 'Jet', tint: '#7ee8ff', cd: 5,
+    blurb: 'A burst of speed in the direction you hold: dart across gaps or out of deep water.',
+    use(g, p) {
+      let dx = p.inp.x, dy = p.inp.y;
+      if (!dx && !dy) dx = p.face;
+      const L = Math.hypot(dx, dy) || 1;
+      Object.assign(p, { jet: CFG.jetTime, jdx: dx / L, jdy: dy / L, climbing: false });
+      sfx('pump');
+      for (let i = 0; i < 8; i++) spawnPart(g, 'spark', p.cx, p.cy, -dx / L * rnd(60, 160) + rnd(-30, 30), -dy / L * rnd(60, 160) + rnd(-30, 30), this.tint);
+      return true;
+    },
+    bot(g, p, inp) {
+      if (p.headUnder && p.o2 < 40) { inp.x = 0; inp.y = -1; return true; } // rocket up for air
+      return p.goalKind === 'bank' && Math.abs(inp.x) > 0.5 && !p.climbing;
+    },
+  },
+
+  bell: {
+    name: 'Air Bell', tint: '#9fd8ff', cd: 16,
+    blurb: 'Drops a diving bell that fills with air for 8 s. Anyone inside refills their tank.',
+    use(g, p) {
+      g.bells.push({ x: p.cx, y: p.cy, r: 34, t: 8, max: 8 });
+      sfx('revive');
+      floatText(g, p.cx, p.y - 14, 'Air bell', this.tint);
+      return true;
+    },
+    bot(g, p) {
+      if (!p.headUnder || p.o2 > 45) return false;
+      return !g.bells.some(b => Math.hypot(b.x - p.cx, b.y - p.cy) < 80);
+    },
+  },
+
+  shock: {
+    name: 'Shock', tint: '#ffe45e', cd: 12,
+    blurb: 'An electric pulse around you. Versus: stuns rivals and knocks pearls loose. Co-op: jolts downed teammates back to life.',
+    radius: 90,
+    use(g, p) {
+      let hit = 0;
+      for (const q of g.players) {
+        if (q === p || Math.hypot(q.cx - p.cx, q.cy - p.cy) > this.radius) continue;
+        if (!g.mode.respawn) { if (q.stranded) { revive(g, q, p); hit++; } continue; }
+        if (q.stranded) continue;
+        const d = sgn(q.cx - p.cx) || p.face;
+        Object.assign(q, { stun: 1.1, vx: d * 220, vy: -160, climbing: false, tug: null, jet: 0 });
+        if (q.carry > 0) { q.carry--; loosePearl(g, q.cx, q.cy - 6, d * 140, -170); }
+        hit++;
+      }
+      sfx('bump');
+      spawnPart(g, 'ring', p.cx, p.cy, 0, 0, this.tint);
+      for (let i = 0; i < 14; i++) { const a = rnd(0, 6.28); spawnPart(g, 'spark', p.cx, p.cy, Math.cos(a) * 200, Math.sin(a) * 200, this.tint); }
+      floatText(g, p.cx, p.y - 14, hit ? `Shock ×${hit}` : 'Shock', this.tint);
+      return true;
+    },
+    bot(g, p) {
+      return g.players.some(q => q !== p && Math.hypot(q.cx - p.cx, q.cy - p.cy) < this.radius * 0.85
+        && (g.mode.respawn ? !q.stranded && q.carry > 0 : q.stranded));
+    },
+  },
 };

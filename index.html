@@ -45,10 +45,13 @@
               <input id="nameIn" maxlength="14" autocomplete="nickname" placeholder="Diver">
               <span class="lbl">Your role</span>
               <div class="seg" id="roleSeg"></div>
+              <span class="lbl">Difficulty</span>
+              <div class="seg" id="diffSeg"></div>
             </div>
+            <p id="diffBlurb" class="blurb"></p>
             <div class="menu">
               <button id="soloBtn" class="big go" type="button"><b>Solo dive</b><small>Just you against the tide: bank the quota alone</small></button>
-              <button id="soloBotsBtn" class="big" type="button"><b>Solo vs bots</b><small>Versus: race three bots to 5 pearls</small></button>
+              <button id="soloBotsBtn" class="big" type="button"><b>Solo vs bots</b><small>Versus: race three bots to bank pearls first</small></button>
               <button id="localBtn" class="big" type="button"><b>Same screen</b><small>2–4 players on one keyboard or gamepads</small></button>
               <button id="onlineBtn" class="big" type="button"><b>Online</b><small>Public or private rooms with friends</small></button>
             </div>
@@ -61,6 +64,7 @@
             <p id="modeBlurb" class="blurb"></p>
             <div class="row"><span>Match</span><div class="seg" id="lenSeg"></div></div>
             <div class="row"><span>Dungeon</span><div class="seg" id="levelSeg"></div></div>
+            <div class="row"><span>Difficulty</span><div class="seg" id="lDiffSeg"></div></div>
             <div id="slots"></div>
             <div class="actions"><button id="startBtn" class="btn go" type="button">Dive in</button><button class="btn back" type="button">Back</button><p id="lobbyNote" class="note"></p></div>
           </div>
@@ -82,6 +86,14 @@
             <div class="actions"><button class="btn back" type="button">Back</button><p id="onlineNote" class="note"></p></div>
           </div>
 
+          <!-- custom difficulty -->
+          <div class="panel hide" id="scrCustom">
+            <h2>Custom rules</h2>
+            <p class="blurb">Set your own dive. These rules are used whenever Difficulty is set to Custom, and an online host's rules apply to everyone in the room.</p>
+            <div id="customFields" class="fields"></div>
+            <div class="actions"><button id="customDone" class="btn go" type="button">Done</button><button id="customReset" class="btn" type="button">Reset to Normal</button></div>
+          </div>
+
           <!-- room lobby -->
           <div class="panel hide" id="scrRoom">
             <h2>Room <span id="roomCode" class="code">·····</span> <small id="roomKind"></small></h2>
@@ -92,6 +104,8 @@
             <div class="row"><span>Mode</span><div class="seg" id="rModeSeg"></div></div>
             <div class="row"><span>Match</span><div class="seg" id="rLenSeg"></div></div>
             <div class="row"><span>Dungeon</span><div class="seg" id="rLevelSeg"></div></div>
+            <div class="row"><span>Difficulty</span><div class="seg" id="rDiffSeg"></div></div>
+            <p id="rDiffNote" class="note"></p>
             <div id="roomSeats"></div>
             <div class="actions"><button id="roomStart" class="btn go" type="button">Start dive</button><button id="leaveBtn" class="btn" type="button">Leave room</button><p id="roomNote" class="note"></p></div>
           </div>

@@ -27,7 +27,7 @@ const MODES = {
 
   versus: {
     name: 'Versus',
-    blurb: `First diver to bank ${CFG.versusTarget} Echo Pearls wins. Bump rivals to knock pearls loose, and flip levers to shut gates in their way.`,
+    blurb: `First diver to bank the target number of Echo Pearls (5 on Normal) wins. Bump rivals to knock pearls loose, and flip levers to shut gates in their way.`,
     canBump: true, respawn: true,
     setup(g) { g.target = CFG.versusTarget; },
     onBank() {},

@@ -75,6 +75,7 @@ class Diver {
     this.w = 14; this.h = 20;
     this.spawn = { x: spawn.c * T + (T - this.w) / 2, y: (spawn.r + 1) * T - this.h };
     this.banked = 0; this.grabbed = 0; this.rescues = 0;
+    this.uses = CFG.gadgetUses > 0 ? CFG.gadgetUses : -1; // -1 = unlimited
     this.reset();
   }
   reset() {
@@ -82,7 +83,7 @@ class Diver {
       x: this.spawn.x, y: this.spawn.y, vx: 0, vy: 0, face: this.spawn.x < G.lv.W * T / 2 ? 1 : -1,
       onGround: false, inWater: false, headUnder: false, climbing: false, coyote: 0,
       o2: CFG.o2Max, carry: 0, stranded: false, strandT: 0, cd: 0, bumpCd: 0, stun: 0, dropT: 0,
-      tug: null, actPrev: false, anim: Math.random() * 9, bubbleT: 0, lowT: 0,
+      tug: null, jet: 0, jdx: 0, jdy: 0, actPrev: false, anim: Math.random() * 9, bubbleT: 0, lowT: 0,
       ctx: { k: 'gadget' }, inp: { x: 0, y: 0, act: false }, goalKind: null,
     });
   }
@@ -92,14 +93,15 @@ class Diver {
 
 /* opts.net: 'host' | 'client' for online matches (see net.js). */
 function newMatch(settings, demo, opts = {}) {
+  applyDifficulty(settings.diff); // presets/custom rules for this match (see config.js)
   const def = LEVELS.find(l => l.id === settings.level) || LEVELS[0];
   const lv = buildLevel(def);
   const g = G = {
     lv, settings, demo, mode: MODES[settings.mode] || MODES.coop,
-    time: 0, timeLeft: settings.minutes * 60,
+    time: 0, timeLeft: ((settings.diff && settings.diff.minutes) || settings.minutes) * 60,
     level: lv.startLevel, tideDir: 1, tideT: CFG.tideInterval,
     chan: { ...(def.channels || {}) },
-    surf: new Float32Array(lv.W), zones: [], hooks: [], pearls: [], parts: [], texts: [],
+    surf: new Float32Array(lv.W), zones: [], hooks: [], pearls: [], parts: [], texts: [], bells: [],
     players: [], teamBank: 0, state: 'countdown', countdown: demo ? 0.01 : 3.2, lastCount: 4,
     result: null, banner: null, restartT: 0,
     net: opts.net || null, netEv: opts.net === 'host' ? [] : null, me: null,
@@ -184,8 +186,9 @@ function doAction(g, p) {
   if (c.k === 'lever') flipLever(g, c.t, p);
   else if (c.k === 'grab') grab(g, p, c.t);
   else if (c.k === 'bump') bump(g, p, c.t);
-  else if (p.cd <= 0) { if (p.role.use(g, p)) p.cd = p.role.cd; }
-  else sfx('deny');
+  else if (p.cd > 0) sfx('deny');
+  else if (p.uses === 0) { sfx('deny'); floatText(g, p.cx, p.y - 14, 'No charges left', '#ffb3a1'); }
+  else if (p.role.use(g, p)) { p.cd = p.role.cd * CFG.cdScale; if (p.uses > 0) p.uses--; }
 }
 
 function flipLever(g, lever, p) {
@@ -244,6 +247,7 @@ function ventAt(g, x, y) {
   }
   return null;
 }
+function inBell(g, p) { return g.bells.some(b => Math.hypot(b.x - p.cx, b.y - p.cy) < b.r); }
 function atBank(g, p) {
   for (const b of g.lv.banks) if (overlap(p, { x: b.c * T - 8, y: b.r * T - T, w: T + 16, h: 2 * T })) return b;
   return null;
@@ -280,6 +284,8 @@ function tick(dt) {
     else if (g.level <= g.lv.minLevel) g.tideDir = 1;
     else if (Math.random() < 0.3) g.tideDir *= -1;
   }
+  for (const b of g.bells) b.t -= dt;
+  g.bells = g.bells.filter(b => b.t > 0);
   for (const z of g.zones) z.t -= dt;
   g.zones = g.zones.filter(z => z.t > 0);
   for (const lv of g.lv.levers) lv.anim = Math.max(0, lv.anim - dt * 3);
@@ -314,6 +320,12 @@ function updateWater(g, dt) {
 function updatePearls(g, dt) {
   for (const e of g.pearls) {
     if (e.reel) continue;
+    if (e.pull) { // Magnet gadget: glide straight to the diver
+      const p = e.pull.by, dx = p.cx - e.x, dy = p.cy - e.y, d = Math.hypot(dx, dy) || 1, s = Math.min(d, 300 * dt);
+      e.x += dx / d * s; e.y += dy / d * s;
+      if ((e.pull.t -= dt) <= 0 || p.stranded) { e.pull = null; e.vx = 0; e.vy = 0; }
+      continue;
+    }
     if (!e.loose) { e.y = e.hy + Math.sin(g.time * 2 + e.ph * 6) * 3; continue; }
     const inW = e.y > g.surf[colAt(e.x)];
     if (inW) { e.vy = appr(e.vy, 30, 300 * dt); e.vx *= Math.pow(0.15, dt); }
@@ -362,6 +374,7 @@ function updateHooks(g, dt) {
   }
   g.hooks = g.hooks.filter(h => !h.done);
 }
+function freePearl(e) { if (e.spot) { e.spot.pearl = null; e.spot = null; } e.loose = true; }
 function removeSpotLink(e) { e.spot.pearl = null; e.spot = null; }
 
 function updateEffects(g, dt) {
@@ -416,6 +429,7 @@ function updateDiver(g, p, dt) {
   if (p.headUnder) p.o2 -= CFG.o2Drain * dt; else p.o2 += CFG.o2Air * dt;
   if (vent) p.o2 += CFG.o2Vent * dt;
   if (bank) p.o2 += CFG.o2Bank * dt;
+  if (inBell(g, p)) p.o2 += CFG.o2Vent * dt;
   p.o2 = Math.min(p.o2, CFG.o2Max);
   if (p.headUnder && p.o2 < 25 && p.local && (p.lowT -= dt) <= 0) { p.lowT = 0.6; sfx('low'); }
   if (p.o2 <= 0) { strand(g, p); return; }
@@ -457,7 +471,11 @@ function moveDiver(g, p, dt) {
   const vent = ventAt(g, p.cx, p.cy);
 
   if (p.tug) tugStep(p, dt);
-  else if (p.climbing) {
+  else if (p.jet > 0) { // Jet gadget: a short straight burst
+    p.jet -= dt; p.climbing = false;
+    p.vx = p.jdx * CFG.jetSpeed; p.vy = p.jdy * CFG.jetSpeed;
+    if (p.jet <= 0) { p.vx *= 0.35; p.vy *= 0.35; }
+  } else if (p.climbing) {
     p.vx = 0; p.vy = inp.y * CFG.climb;
     if (inp.x && Math.abs(inp.y) < 0.5) { p.climbing = false; p.vx = inp.x * CFG.walk * 0.8; }
   } else if (p.inWater) {

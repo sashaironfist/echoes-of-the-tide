@@ -58,7 +58,9 @@ class Bot {
   read(g, p, dt) {
     const inp = { x: 0, y: 0, act: false };
     if (p.stranded) return inp;
-    if ((this.plan -= dt) <= 0) { this.plan = 0.3 + Math.random() * 0.15; this.think(g, p); }
+    // Skill: how often the bot re-plans and how sharply it moves (CFG.botSkill 0-2).
+    const skill = CFG.botSkill;
+    if ((this.plan -= dt) <= 0) { this.plan = [0.8, 0.3, 0.16][skill] + Math.random() * 0.15; this.think(g, p); }
 
     if ((this.stuckT += dt) > 1) {
       if (Math.hypot(p.x - this.lx, p.y - this.ly) < 6 && this.path && this.path.length > 1) {
@@ -68,13 +70,13 @@ class Bot {
     }
 
     if (this.jig > 0) { this.jig -= dt; inp.x = this.jx; inp.y = -1; }
-    else if (this.path) this.steer(g, p, inp);
+    else if (this.path) { this.steer(g, p, inp); if (skill === 0) inp.x *= 0.75; }
 
     const c = p.ctx;
     const want = c.k === 'grab'
       || (c.k === 'lever' && this.goal && this.goal.kind === 'lever')
       || (c.k === 'bump' && c.t.carry > 0)
-      || (c.k === 'gadget' && p.cd <= 0 && p.role.bot(g, p, inp));
+      || (c.k === 'gadget' && p.cd <= 0 && p.uses !== 0 && Math.random() < [0.02, 0.2, 1][skill] && p.role.bot(g, p, inp));
     if (want && !this.held) { inp.act = true; this.held = true; if (c.k === 'lever') this.plan = 0; }
     else this.held = false;
     return inp;
@@ -102,7 +104,7 @@ class Bot {
       }
       if (air >= 0) {
         const need = dist[air] * T / CFG.swim * CFG.o2Drain * 1.35 + 12;
-        if (p.o2 < need) consider(air % W, fl(air / W), 'air', 0);
+        if (p.o2 < need * [0.8, 1, 1.25][CFG.botSkill]) consider(air % W, fl(air / W), 'air', 0);
       }
     }
 

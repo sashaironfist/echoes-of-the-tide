@@ -105,7 +105,8 @@ function render() {
   for (const l of lv.levers) drawLever(g, l);
   for (const e of g.pearls) drawPearl(g, e);
   for (const h of g.hooks) drawHook(h);
-  for (const p of g.players) drawDiver(g, p);
+  for (const b of g.bells) drawBell(g, b);
+  for (const p of g.players) { if (p.jet > 0 || p.netJet) drawJet(p); drawDiver(g, p); }
   drawParts(g);
   // one water pass: tint everything below the surface, then the shining edge
   if (!lv.waterGrad) {
@@ -228,6 +229,23 @@ function drawPearl(g, e) {
   ctx.strokeStyle = `rgba(217,201,255,${(1 - pulse) * 0.5})`; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.arc(e.x, e.y, 6 + pulse * 26, 0, 7); ctx.stroke();
   ctx.drawImage(PEARL_SPRITE, e.x - 16, e.y - 16, 32, 32);
+}
+
+function drawBell(g, b) {
+  const a = Math.min(1, b.t / 0.8), wob = Math.sin(g.time * 3) * 1.5;
+  ctx.fillStyle = `rgba(200,240,255,${0.16 * a})`;
+  ctx.strokeStyle = `rgba(200,240,255,${0.75 * a})`; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(b.x, b.y + 6, b.r + wob, Math.PI, 0); ctx.lineTo(b.x + b.r + wob, b.y + 14); ctx.lineTo(b.x - b.r - wob, b.y + 14); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = `rgba(200,240,255,${0.9 * a})`; ctx.fillRect(b.x - 18, b.y + 18, 36 * (b.t / b.max), 3);
+}
+
+function drawJet(p) {
+  const dx = p.vx, dy = p.vy, d = Math.hypot(dx, dy) || 1;
+  const g2 = ctx.createLinearGradient(p.cx, p.cy, p.cx - dx / d * 40, p.cy - dy / d * 40);
+  g2.addColorStop(0, 'rgba(126,232,255,0.7)'); g2.addColorStop(1, 'rgba(126,232,255,0)');
+  ctx.strokeStyle = g2; ctx.lineWidth = 8; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(p.cx, p.cy); ctx.lineTo(p.cx - dx / d * 40, p.cy - dy / d * 40); ctx.stroke(); ctx.lineCap = 'butt';
 }
 
 function drawHook(h) {
