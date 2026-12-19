@@ -52,7 +52,9 @@ function placeCreatures(g) {
     return null;
   };
   const skill = CFG.botSkill;
-  (CREATURE_SETS[lv.def.theme] || CREATURE_SETS.nave).forEach(([type, n], i) => {
+  const set = CREATURE_SETS[lv.def.theme] || CREATURE_SETS.nave;
+  set.forEach(([type, n], i) => {
+    if (skill === 0 && set.length > 2 && i === set.length - 1) return; // Easy: maps with 3+ kinds lose the last kind
     const def = CREATURES[type];
     // Easy trims the crowd; Hard adds a pair of every kind, and one more of the first kind.
     const pairs = Math.max(0, n + (skill === 2 ? 1 + (i === 0 ? 1 : 0) : 0) - (skill === 0 && n > 1 ? 1 : 0));
