@@ -73,7 +73,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 /* Menus and the pause/end screens cover the whole window (not just the playfield),
    so they always fit; anything taller than the window scrolls inside the overlay. */
 .ov { position: fixed; inset: 0; z-index: 20; display: grid; place-items: safe center; padding: 16px; overflow: auto; overscroll-behavior: contain; background: rgba(3, 19, 23, 0.62); }
-#lobby { background: rgba(3, 19, 23, 0.5); }
+#lobby { background: rgba(3, 19, 23, 0.3); }
 body.ovopen { overflow: hidden; }
 .helpbody { display: grid; gap: 12px; }
 .helpbody h2.sub { font-size: 22px; margin-top: 6px; }

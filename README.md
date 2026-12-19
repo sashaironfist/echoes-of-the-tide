@@ -29,6 +29,10 @@ Run `sh stamp.sh` before pushing. It adds a fresh `?v=` stamp to the script and 
 
 Online play is peer-to-peer over WebRTC using [Trystero](https://github.com/dmotz/trystero), which finds other players through public Nostr relays, so no game server is needed and it runs straight from GitHub Pages. The host's browser runs the match: guests send inputs, the host sends back snapshots 20 times a second, and each guest predicts its own diver locally so controls stay responsive. If a guest leaves mid-match a bot takes over their diver; if the host leaves, the room closes. Some strict corporate or school networks block WebRTC.
 
+## Dungeons
+
+The Drowned Nave, The Twin Cisterns, The Sunken Spiral, The Flooded Gallery and The Coral Shafts. All are mirrored so versus is fair. The menu background shows whichever dungeon is picked.
+
 ## Rules
 
 - **Shifting tide:** every 15 s the global water level moves one tier. The HUD and the yellow wall mark forecast the next direction.

@@ -93,6 +93,8 @@
     $('nameIn').value = S.name;
     seg($('roleSeg'), roleIds.map(r => ({ v: r, t: ROLES[r].name, tip: roleTip(r) })), S.role, v => { S.role = v; save(); drawHome(); });
     seg($('diffSeg'), DIFF_OPTS(), S.diff, v => pickDiff(v, 'home'));
+    seg($('hLevelSeg'), LEVEL_OPTS(), S.level, v => { S.level = v; save(); drawHome(); });
+    previewLevel(S.level);
     $('diffBlurb').textContent = S.diff === 'custom' ? customSummary(S.custom) : DIFFICULTIES[S.diff].blurb;
   }
   function drawCustom() {
@@ -117,6 +119,7 @@
     seg($('modeSeg'), MODE_OPTS(), S.mode, v => { S.mode = v; save(); drawLocal(); });
     seg($('lenSeg'), LEN_OPTS, S.minutes, v => { S.minutes = +v; save(); drawLocal(); });
     seg($('levelSeg'), LEVEL_OPTS(), S.level, v => { S.level = v; save(); drawLocal(); });
+    previewLevel(S.level);
     seg($('lDiffSeg'), DIFF_OPTS(), S.diff, v => pickDiff(v, 'local'));
     $('modeBlurb').textContent = MODES[S.mode].blurb;
     $('slots').innerHTML = S.slots.map((s, i) => `
@@ -165,6 +168,7 @@
     seg($('rModeSeg'), MODE_OPTS(), st.mode, v => hostSetting('mode', v), !host);
     seg($('rLenSeg'), LEN_OPTS, st.minutes, v => hostSetting('minutes', +v), !host);
     seg($('rLevelSeg'), LEVEL_OPTS(), st.level, v => hostSetting('level', v), !host);
+    previewLevel(st.level); // everyone in the room sees the host's dungeon behind the menu
     const dOpts = host ? DIFF_OPTS() : Object.entries(DIFFICULTIES).map(([v, d]) => ({ v, t: d.name, tip: v === 'custom' && st.custom ? `The host's Custom rules:\n${customLines(st.custom)}` : diffTip(v) }));
     seg($('rDiffSeg'), dOpts, st.diff || 'normal', v => pickDiff(v, 'room'), !host);
     $('rDiffNote').textContent = st.diff === 'custom' ? customSummary(st.custom) : (DIFFICULTIES[st.diff] || DIFFICULTIES.normal).blurb;
@@ -199,6 +203,11 @@
     else if (screen === 'online') drawRooms();
     else if (screen === 'room') drawRoom();
     else if (screen === 'custom') drawCustom();
+  }
+  // The animated menu background shows the dungeon currently picked.
+  function previewLevel(id) {
+    if (!G || !G.demo || !LEVELS.some(l => l.id === id) || G.lv.def.id === id) return;
+    startDemo(id);
   }
   NET.onChange = () => { if (screen === 'room') drawRoom(); };
   NET.onRooms = () => { if (screen === 'online') drawRooms(); };
@@ -249,8 +258,8 @@
   }
 
   /* ---------- flow ---------- */
-  function startDemo() {
-    newMatch({ mode: 'coop', minutes: 5, level: S.level, slots: [0, 1, 2, 3].map(i => ({ src: 'bot', role: roleIds[i % roleIds.length] })) }, true);
+  function startDemo(level = S.level) {
+    newMatch({ mode: 'coop', minutes: 5, level, slots: [0, 1, 2, 3].map(i => ({ src: 'bot', role: roleIds[i % roleIds.length] })) }, true);
     paused = false;
     document.body.classList.add('demo');
     show('end', false); show('pause', false);
