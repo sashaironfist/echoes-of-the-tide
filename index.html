@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Echoes of the Tide</title>
+<meta name="description" content="A fast 2D multiplayer puzzle-action game for 2 to 4 players: mechanical divers race a shifting tide through a sunken dungeon to bank glowing Echo Pearls before their oxygen runs out.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="demo">
+<section class="top">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <h1>Echoes of the Tide</h1>
+        <p>Mechanical divers, one shared tide, three minutes of air to spare. Grab Echo Pearls in the flooded depths and bank them on dry ledges before you run out of oxygen.</p>
+      </div>
+      <button id="soundBtn" class="btn" type="button" aria-pressed="true">Sound on</button>
+    </div>
+
+    <div id="hud">
+      <div class="stat"><span>Time</span><b id="clock">4:00</b></div>
+      <div class="stat goal"><span id="goalLabel">Team quota</span><b id="goalVal">0 / 0</b><div class="bar"><i id="goalBar"></i></div></div>
+      <div class="stat"><span>Tide · <em id="tideNext">Rises in 15 s</em></span><b id="tideVal">Tier 2</b></div>
+    </div>
+    <div id="cards"></div>
+
+    <div id="frame">
+      <div id="stage">
+        <canvas id="cv" aria-label="Game view: side-on cutaway of a flooded dungeon"></canvas>
+
+        <div id="lobby" class="ov">
+          <div class="panel">
+            <h2>Set up a dive</h2>
+            <div class="row"><span>Mode</span><div class="seg" id="modeSeg"></div></div>
+            <p id="modeBlurb" class="blurb"></p>
+            <div class="row"><span>Match</span><div class="seg" id="lenSeg"></div></div>
+            <div class="row"><span>Dungeon</span><div class="seg" id="levelSeg"></div></div>
+            <div id="slots"></div>
+            <div class="actions"><button id="startBtn" class="btn go" type="button">Dive in</button><p id="lobbyNote" class="note"></p></div>
+          </div>
+        </div>
+
+        <div id="pause" class="ov hide">
+          <div class="panel small">
+            <h2>Paused</h2>
+            <div class="actions"><button id="resumeBtn" class="btn go" type="button">Resume</button><button id="quitBtn" class="btn" type="button">Quit to lobby</button></div>
+          </div>
+        </div>
+
+        <div id="end" class="ov hide">
+          <div class="panel small">
+            <h2 id="endTitle"></h2>
+            <p id="endSub" class="blurb"></p>
+            <table class="results"><thead><tr><th>Diver</th><th>Banked</th><th>Grabbed</th><th>Rescues</th></tr></thead><tbody id="endRows"></tbody></table>
+            <div class="actions"><button id="againBtn" class="btn go" type="button">Dive again</button><button id="lobbyBtn" class="btn" type="button">Change setup</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="touch" class="hide" aria-label="Touch controls for the player set to touch">
+      <div class="pad">
+        <button type="button" data-k="u" aria-label="Up, jump or swim up">▲</button>
+        <button type="button" data-k="l" aria-label="Left">◀</button>
+        <button type="button" data-k="d" aria-label="Down">▼</button>
+        <button type="button" data-k="r" aria-label="Right">▶</button>
+      </div>
+      <button type="button" class="act" data-k="a">Action</button>
+    </div>
+  </div>
+</section>
+
+<section class="guide">
+  <div class="wrap">
+    <h2>How the dive works</h2>
+    <div class="cols">
+      <div>
+        <h3>The shifting tide</h3>
+        <p>Every 15 seconds the water across the whole dungeon rises or falls by one tier. High water lets you swim up to alcoves you can't jump to; low water drains tunnels so you can walk them. The HUD and the yellow mark on the left wall forecast the next shift.</p>
+        <h3>Oxygen and banking</h3>
+        <p>Your tank drains while your helmet is under water. Surface, stand on a dry ledge or sit in an air vent's bubble stream to refill. Pearls only count once banked, at a shell shrine on the top ledges or in an active air vent. Run dry and you drop everything you carry.</p>
+        <h3>Modes</h3>
+        <p><b>Co-op:</b> hit the team quota before time runs out. A diver who runs dry floats until a teammate touches them or harpoons them back; if everyone runs dry, the dive fails. <b>Versus:</b> first to bank 5 wins. Bump a rival to knock a pearl loose, or flip a lever to shut a gate in their path.</p>
+      </div>
+      <div>
+        <h3>Controls</h3>
+        <p>Move, plus one action button that does whatever fits: flip a lever, grab a pearl, bump a rival, or fire your gadget. Up jumps, swims up and climbs ladders; down drops through ledges.</p>
+        <table class="keys">
+          <tbody>
+            <tr><td>P1</td><td>W A S D</td><td>F or Space</td></tr>
+            <tr><td>P2</td><td>Arrow keys</td><td>Enter or /</td></tr>
+            <tr><td>P3</td><td>I J K L</td><td>U or O</td></tr>
+            <tr><td>P4</td><td>Numpad 8 4 5 6</td><td>Numpad 0</td></tr>
+            <tr><td>Gamepad</td><td>Stick or d-pad, A to jump</td><td>B, X or a trigger</td></tr>
+          </tbody>
+        </table>
+        <p class="note">Any seat can be a keyboard, a gamepad, the on-screen touch buttons or a bot. Esc pauses, M mutes.</p>
+      </div>
+    </div>
+    <h2 class="sub">Roles and gadgets</h2>
+    <div id="roleCards" class="roles"></div>
+  </div>
+</section>
+
+<script src="js/config.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/game.js"></script>
+<script src="js/roles.js"></script>
+<script src="js/modes.js"></script>
+<script src="js/bot.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+# Echoes of the Tide
+
+A fast 2D multiplayer puzzle-action game for 2–4 players (local keyboard, gamepads, touch or bots), in plain HTML, CSS and JavaScript. It needs no build step and no dependencies.
+
+Small mechanical divers explore a sunken dungeon that shares one water level. Every 15 seconds the tide rises or falls by one tier, opening some passages and flooding others. Grab glowing Echo Pearls in the depths, then bank them on dry upper ledges or in air vents before your oxygen runs out.
+
+## Play
+
+Open `index.html` in a browser, or serve the folder:
+
+```
+python -m http.server 8000
+```
+
+then visit http://localhost:8000.
+
+## Rules
+
+- **Shifting tide:** every 15 s the global water level moves one tier. The HUD and the yellow wall mark forecast the next direction.
+- **Oxygen and banking:** air drains while your helmet is underwater. Refill by surfacing, standing on a dry ledge, or sitting in an active air vent. Pearls count only once banked, at a shell shrine or an active vent. If you run dry, you drop everything you carry.
+- **Co-op:** reach the team quota (6 + 4 per diver) before time runs out. A diver who runs dry floats until a teammate touches them or harpoons them. If everyone runs dry, the dive fails.
+- **Versus:** the first diver to bank 5 pearls wins. Bump rivals to knock a pearl loose, or flip levers to shut gates on them.
+- **Match length:** 3, 4 or 5 minutes.
+
+## Controls
+
+The game uses movement plus one context-sensitive action button. The button flips a lever, grabs a pearl, bumps a rival, or fires your gadget, depending on what is nearby. Up jumps, swims up and climbs ladders; down drops through ledges.
+
+| Seat | Move | Action |
+|---|---|---|
+| Keys 1 | W A S D | F / Space |
+| Keys 2 | Arrows | Enter / `/` |
+| Keys 3 | I J K L | U / O |
+| Keys 4 | Numpad 8 4 5 6 | Numpad 0 |
+| Gamepad | Stick / d-pad, A jumps | B, X or trigger |
+
+Esc pauses and M mutes. Any seat can also be set to touch buttons or a bot.
+
+## Roles
+
+| Role | Gadget |
+|---|---|
+| Pump | Lowers the water one tier in a local zone for 6 s |
+| Anchor | Locks the local water level for 5 s, making a bridge or a safe air pocket |
+| Harpoon | Reels in a pearl from across a gap, or tugs a diver to you (and rescues a downed teammate) |
+
+## Project layout and extending it
+
+Each system is a registry you can add to without touching the rest:
+
+| File | What it holds | To extend |
+|---|---|---|
+| `js/config.js` | All tuning numbers | Change balance here |
+| `js/levels.js` | ASCII dungeon maps (legend at top of file) | Push a new map onto `LEVELS`; the lobby lists it |
+| `js/roles.js` | Roles and gadgets (`use` and `bot` hooks) | Add an entry to `ROLES` |
+| `js/modes.js` | Game modes (`setup`, `check`, `timeUp`, `status`) | Add an entry to `MODES` |
+| `js/input.js` | Keyboard schemes, gamepads, touch | Add a source to `SOURCES`/`makeCtrl` (e.g. online play) |
+| `js/audio.js` | Synthesized sound effects | Add to `SFX` |
+| `js/game.js` | Simulation: tide, water, physics, pearls, actions | |
+| `js/bot.js` | Grid path-finding bots | |
+| `js/render.js` | Canvas drawing | |
+| `js/ui.js` | Lobby, HUD, overlays, main loop | |
