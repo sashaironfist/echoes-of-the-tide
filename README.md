@@ -70,7 +70,7 @@ Esc opens the menu (and pauses local games), M mutes, and the Full screen button
 | New pearl every | 5.5 s | 7.5 s | 9.5 s |
 | Co-op quota | ×0.75 | ×1 | ×1.25 |
 | Versus target | 4 | 5 | 6 |
-| Gadget cooldowns | ×0.75 | ×1 | ×1.3 |
+| Gadget cooldowns | ×0.75 | ×1 | ×1.25 |
 | Bots | Gentle | Normal | Sharp |
 
 **Custom** lets you set each of these yourself, plus the time limit (1–15 min), extra pearls in play, and a limit on gadget uses per diver. Choose *Edit custom rules…* next to Difficulty. Online, the host's rules apply to everyone.

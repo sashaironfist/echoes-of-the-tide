@@ -195,3 +195,8 @@ input, select { font: 500 16px Rubik, sans-serif; min-height: 42px; padding: 0 1
   position: sticky; bottom: -12px; z-index: 1; margin: 0 -16px -12px; padding: 10px 16px;
   background: rgba(7, 38, 45, 0.98); border-top: 1px solid #2a6670; border-radius: 0 0 14px 14px;
 }
+
+/* Hover / focus tips on menu buttons */
+#tip { position: fixed; z-index: 50; max-width: min(380px, calc(100vw - 12px)); padding: 10px 12px; border-radius: 10px;
+  background: #f2fbf8; color: #062126; font: 14px/1.4 Rubik, sans-serif; white-space: pre-line; pointer-events: none;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45); }

@@ -35,7 +35,23 @@
   let paused = false;
   let screen = 'home', customReturn = 'home';
   const diffNow = () => resolveDifficulty(S.diff, S.custom);
-  const DIFF_OPTS = () => Object.entries(DIFFICULTIES).map(([v, d]) => ({ v, t: d.name })).concat([{ v: '__edit', t: 'Edit custom rules…' }]);
+  /* ---------- hover / focus tips ---------- */
+  function roleTip(id) {
+    const r = ROLES[id];
+    return `${r.name}: ${r.blurb}\nCooldown: ${r.cd} s on Normal (cooldowns scale with difficulty).`;
+  }
+  // A preset written out as the Custom rules that recreate it, field by field.
+  function diffTip(id) {
+    if (id === '__edit') return 'Open the Custom rules editor to set your own time limit, pearl spawn rate, tide speed, oxygen drain, gadget cooldowns and gadget limits.';
+    if (id === 'custom') return `Your Custom rules:\n${customLines(S.custom)}`;
+    const vals = { ...CFG_BASE, minutes: S.minutes, ...resolveDifficulty(id) };
+    return `${DIFFICULTIES[id].name}: ${DIFFICULTIES[id].blurb}\n\nTo recreate it in Custom, enter:\n${customLines(vals)}`;
+  }
+  function customLines(v) {
+    const r = { ...resolveDifficulty('custom', v) };
+    return CUSTOM_FIELDS.map(f => `• ${f.label}: ${r[f.k]}${f.unit && f.unit !== '×' ? ' ' + f.unit : f.unit}`).join('\n');
+  }
+  const DIFF_OPTS = () => Object.entries(DIFFICULTIES).map(([v, d]) => ({ v, t: d.name, tip: diffTip(v) })).concat([{ v: '__edit', t: 'Edit custom rules…', tip: diffTip('__edit') }]);
   function pickDiff(v, from) {
     if (v === '__edit') { customReturn = from; go('custom'); return; }
     S.diff = v; save();
@@ -49,7 +65,7 @@
 
   /* ---------- small UI helpers ---------- */
   function seg(el, opts, cur, on, disabled) {
-    el.innerHTML = opts.map(o => `<button type="button" data-v="${esc(o.v)}" aria-pressed="${String(o.v) === String(cur)}"${disabled ? ' disabled' : ''}>${esc(o.t)}</button>`).join('');
+    el.innerHTML = opts.map(o => `<button type="button" data-v="${esc(o.v)}" aria-pressed="${String(o.v) === String(cur)}"${o.tip ? ` data-tip="${esc(o.tip)}"` : ''}${disabled ? ' disabled' : ''}>${esc(o.t)}</button>`).join('');
     el.onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) on(b.dataset.v); };
   }
   const MODE_OPTS = () => Object.entries(MODES).map(([v, m]) => ({ v, t: m.name }));
@@ -75,7 +91,7 @@
   /* ---------- screens ---------- */
   function drawHome() {
     $('nameIn').value = S.name;
-    seg($('roleSeg'), roleIds.map(r => ({ v: r, t: ROLES[r].name })), S.role, v => { S.role = v; save(); drawHome(); });
+    seg($('roleSeg'), roleIds.map(r => ({ v: r, t: ROLES[r].name, tip: roleTip(r) })), S.role, v => { S.role = v; save(); drawHome(); });
     seg($('diffSeg'), DIFF_OPTS(), S.diff, v => pickDiff(v, 'home'));
     $('diffBlurb').textContent = S.diff === 'custom' ? customSummary(S.custom) : DIFFICULTIES[S.diff].blurb;
   }
@@ -149,7 +165,7 @@
     seg($('rModeSeg'), MODE_OPTS(), st.mode, v => hostSetting('mode', v), !host);
     seg($('rLenSeg'), LEN_OPTS, st.minutes, v => hostSetting('minutes', +v), !host);
     seg($('rLevelSeg'), LEVEL_OPTS(), st.level, v => hostSetting('level', v), !host);
-    const dOpts = host ? DIFF_OPTS() : Object.entries(DIFFICULTIES).map(([v, d]) => ({ v, t: d.name }));
+    const dOpts = host ? DIFF_OPTS() : Object.entries(DIFFICULTIES).map(([v, d]) => ({ v, t: d.name, tip: v === 'custom' && st.custom ? `The host's Custom rules:\n${customLines(st.custom)}` : diffTip(v) }));
     seg($('rDiffSeg'), dOpts, st.diff || 'normal', v => pickDiff(v, 'room'), !host);
     $('rDiffNote').textContent = st.diff === 'custom' ? customSummary(st.custom) : (DIFFICULTIES[st.diff] || DIFFICULTIES.normal).blurb;
     $('roomSeats').innerHTML = (NET.seats.length ? NET.seats : [{ kind: 'off' }, { kind: 'off' }, { kind: 'off' }, { kind: 'off' }]).map((s, i) => {
@@ -363,6 +379,23 @@
   { // Move the page's guide into the How to play screen, so it is reachable from the menu.
     const guide = document.querySelector('.guide');
     if (guide) { $('helpBody').append(...guide.querySelector('.wrap').children); guide.remove(); }
+  }
+  {
+    const tip = document.createElement('div'); tip.id = 'tip'; tip.setAttribute('role', 'tooltip'); tip.className = 'hide';
+    document.body.append(tip);
+    let cur = null;
+    const place = el => {
+      cur = el; tip.textContent = el.dataset.tip; tip.classList.remove('hide');
+      const r = el.getBoundingClientRect(), t = tip.getBoundingClientRect();
+      let y = r.bottom + 8; if (y + t.height > innerHeight - 6) y = Math.max(6, r.top - t.height - 8);
+      tip.style.left = `${clamp(r.left + r.width / 2 - t.width / 2, 6, innerWidth - t.width - 6)}px`; tip.style.top = `${y}px`;
+    };
+    const hide = () => { cur = null; tip.classList.add('hide'); };
+    document.addEventListener('pointerover', e => { const el = e.target.closest?.('[data-tip]'); if (el && e.pointerType !== 'touch') place(el); else if (!el && cur) hide(); });
+    document.addEventListener('focusin', e => { const el = e.target.closest?.('[data-tip]'); if (el && el.matches(':focus-visible')) place(el); else hide(); });
+    document.addEventListener('pointerdown', hide);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+    document.addEventListener('scroll', hide, true);
   }
   $('helpBtn').onclick = () => go('help');
   $('helpBack').onclick = () => go('home');

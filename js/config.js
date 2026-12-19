@@ -51,7 +51,7 @@ const DIFFICULTIES = {
   normal: { name: 'Normal', blurb: 'The standard dive.' },
   hard: {
     name: 'Hard', blurb: 'Air runs out fast, the tide turns quickly, pearls are scarce, quotas are bigger and bots are sharp.',
-    o2Drain: 10.5, tideInterval: 10, pearlInterval: 9.5, pearlExtra: -1, quotaScale: 1.25, versusTarget: 6, cdScale: 1.3, botSkill: 2,
+    o2Drain: 10.5, tideInterval: 10, pearlInterval: 9.5, pearlExtra: -1, quotaScale: 1.25, versusTarget: 6, cdScale: 1.25, botSkill: 2,
   },
   custom: { name: 'Custom', blurb: 'Your own rules: set them with Edit custom rules.' },
 };
