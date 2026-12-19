@@ -16,6 +16,10 @@ python -m http.server 8000
 
 then visit http://localhost:8000.
 
+## Publishing updates
+
+Run `sh stamp.sh` before pushing. It adds a fresh `?v=` stamp to the script and stylesheet links in `index.html`, so browsers never pair a new page with old cached code.
+
 ## Ways to play
 
 - **Solo dive:** you alone in co-op, with a smaller quota.
