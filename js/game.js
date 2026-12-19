@@ -68,7 +68,10 @@ class Diver {
   constructor(i, slot, spawn) {
     this.i = i; this.name = `P${i + 1}`; this.color = COLORS[i];
     this.roleId = slot.role; this.role = ROLES[slot.role] || Object.values(ROLES)[0];
-    this.src = slot.src; this.bot = slot.src === 'bot'; this.ctrl = makeCtrl(slot.src);
+    this.src = slot.src; this.ctrl = makeCtrl(slot.src);
+    this.bot = slot.src === 'bot' || slot.kind === 'bot';
+    this.local = !this.bot && slot.src !== 'view' && !slot.src.startsWith('remote:'); // a human on this device
+    this.nick = slot.name || ''; this.peer = slot.peer || null;
     this.w = 14; this.h = 20;
     this.spawn = { x: spawn.c * T + (T - this.w) / 2, y: (spawn.r + 1) * T - this.h };
     this.banked = 0; this.grabbed = 0; this.rescues = 0;
@@ -87,7 +90,8 @@ class Diver {
   get cy() { return this.y + this.h / 2; }
 }
 
-function newMatch(settings, demo) {
+/* opts.net: 'host' | 'client' for online matches (see net.js). */
+function newMatch(settings, demo, opts = {}) {
   const def = LEVELS.find(l => l.id === settings.level) || LEVELS[0];
   const lv = buildLevel(def);
   const g = G = {
@@ -98,6 +102,7 @@ function newMatch(settings, demo) {
     surf: new Float32Array(lv.W), zones: [], hooks: [], pearls: [], parts: [], texts: [],
     players: [], teamBank: 0, state: 'countdown', countdown: demo ? 0.01 : 3.2, lastCount: 4,
     result: null, banner: null, restartT: 0,
+    net: opts.net || null, netEv: opts.net === 'host' ? [] : null, me: null,
   };
   g.surf.fill(levelY(g.level));
   settings.slots.forEach((s, i) => {
@@ -105,7 +110,7 @@ function newMatch(settings, demo) {
     g.players.push(new Diver(i, demo ? { ...s, src: 'bot' } : s, lv.spawns[i % lv.spawns.length]));
   });
   g.pearlMax = CFG.pearlMax(g.players.length); g.pearlT = CFG.pearlInterval;
-  for (let i = 0; i < Math.ceil(g.pearlMax / 2); i++) spawnRandomPearl(g); // start sparse, fill over time
+  if (g.net !== 'client') for (let i = 0; i < Math.ceil(g.pearlMax / 2); i++) spawnRandomPearl(g); // start sparse, fill over time
   g.mode.setup(g);
   renderStatic(lv);
   return g;
@@ -141,11 +146,18 @@ function grab(g, p, e) {
 /* ---------- effects ---------- */
 function spawnPart(g, type, x, y, vx, vy, color) {
   if (g.parts.length > 400) return;
+  if (g.netEv && type !== 'bubble') g.netEv.push(['p', type, x | 0, y | 0, vx | 0, vy | 0, color]);
   const life = type === 'ring' ? 0.7 : type === 'spark' ? 0.5 : rnd(1.2, 2.6);
   g.parts.push({ type, x, y, vx, vy, life, max: life, color, r: rnd(1.2, 3) });
 }
-function floatText(g, x, y, txt, color) { g.texts.push({ x, y, txt, color, t: 1.4 }); }
-function banner(g, txt, sub) { g.banner = { txt, sub, t: 2.2 }; }
+function floatText(g, x, y, txt, color) {
+  if (g.netEv) g.netEv.push(['t', x | 0, y | 0, txt, color]);
+  g.texts.push({ x, y, txt, color, t: 1.4 });
+}
+function banner(g, txt, sub) {
+  if (g.netEv) g.netEv.push(['b', txt, sub || '']);
+  g.banner = { txt, sub, t: 2.2 };
+}
 
 /* ---------- actions ---------- */
 function context(g, p) {
@@ -396,6 +408,38 @@ function updateDiver(g, p, dt) {
     return;
   }
 
+  const vent = moveDiver(g, p, dt);
+  const inp = p.inp;
+
+  // oxygen
+  const bank = atBank(g, p);
+  if (p.headUnder) p.o2 -= CFG.o2Drain * dt; else p.o2 += CFG.o2Air * dt;
+  if (vent) p.o2 += CFG.o2Vent * dt;
+  if (bank) p.o2 += CFG.o2Bank * dt;
+  p.o2 = Math.min(p.o2, CFG.o2Max);
+  if (p.headUnder && p.o2 < 25 && p.local && (p.lowT -= dt) <= 0) { p.lowT = 0.6; sfx('low'); }
+  if (p.o2 <= 0) { strand(g, p); return; }
+  if (p.carry && (bank || vent)) doBank(g, p);
+
+  if (p.headUnder && (p.bubbleT -= dt) <= 0) {
+    p.bubbleT = rnd(0.25, 0.7);
+    spawnPart(g, 'bubble', p.cx + p.face * 4, p.y + 2, rnd(-10, 10), -40);
+  }
+
+  // touching a pearl collects it; the action button still grabs from a little further away
+  for (const e of g.pearls) {
+    if (!e.reel && Math.abs(e.x - p.cx) < 13 && Math.abs(e.y - p.cy) < 15) { grab(g, p, e); break; }
+  }
+
+  p.ctx = context(g, p);
+  if (inp.act && !p.actPrev) doAction(g, p);
+  p.actPrev = inp.act;
+}
+
+/* Movement only: input, ladders, swimming, jumping and collision. Online clients run
+   this for their own diver to predict it ahead of the host. Returns the active vent, if any. */
+function moveDiver(g, p, dt) {
+  const s = g.surf[colAt(p.cx)];
   const inp = p.inp;
   if (p.stun > 0) { p.stun -= dt; inp.x = 0; inp.y = 0; inp.act = false; }
   if (inp.x) p.face = sgn(inp.x);
@@ -430,7 +474,7 @@ function updateDiver(g, p, dt) {
     p.vx = appr(p.vx, inp.x * CFG.walk, (p.onGround ? CFG.accel : CFG.airAccel) * dt);
     if (inp.y < -0.5 && (p.onGround || p.coyote > 0)) {
       p.vy = -CFG.jumpV; p.onGround = false; p.coyote = 0;
-      if (!p.bot) sfx('jump');
+      if (p.local) sfx('jump');
     }
     if (inp.y >= -0.5 && p.vy < 0) p.vy += CFG.gravity * dt * 1.2; // short hop on release
   }
@@ -447,25 +491,7 @@ function updateDiver(g, p, dt) {
   if (r.hy) p.vy = 0;
   p.onGround = r.ground;
   if (p.onGround) p.coyote = 0.08; else p.coyote -= dt;
-
-  // oxygen
-  const bank = atBank(g, p);
-  if (p.headUnder) p.o2 -= CFG.o2Drain * dt; else p.o2 += CFG.o2Air * dt;
-  if (vent) p.o2 += CFG.o2Vent * dt;
-  if (bank) p.o2 += CFG.o2Bank * dt;
-  p.o2 = Math.min(p.o2, CFG.o2Max);
-  if (p.headUnder && p.o2 < 25 && !p.bot && (p.lowT -= dt) <= 0) { p.lowT = 0.6; sfx('low'); }
-  if (p.o2 <= 0) { strand(g, p); return; }
-  if (p.carry && (bank || vent)) doBank(g, p);
-
-  if (p.headUnder && (p.bubbleT -= dt) <= 0) {
-    p.bubbleT = rnd(0.25, 0.7);
-    spawnPart(g, 'bubble', p.cx + p.face * 4, p.y + 2, rnd(-10, 10), -40);
-  }
-
-  p.ctx = context(g, p);
-  if (inp.act && !p.actPrev) doAction(g, p);
-  p.actPrev = inp.act;
+  return vent;
 }
 
 function tugStep(p, dt) {

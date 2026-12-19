@@ -1,6 +1,8 @@
 # Echoes of the Tide
 
-A fast 2D multiplayer puzzle-action game for 2–4 players (local keyboard, gamepads, touch or bots), in plain HTML, CSS and JavaScript. It needs no build step and no dependencies.
+A fast 2D multiplayer puzzle-action game for 1–4 players: solo, on one screen (keyboard, gamepads, touch), or online with friends, with bots for empty seats. Plain HTML, CSS and JavaScript, with no build step.
+
+**Play now:** https://sashaironfist.github.io/echoes-of-the-tide/
 
 Small mechanical divers explore a sunken dungeon that shares one water level. Every 15 seconds the tide rises or falls by one tier, opening some passages and flooding others. Grab glowing Echo Pearls in the depths, then bank them on dry upper ledges or in air vents before your oxygen runs out.
 
@@ -14,10 +16,20 @@ python -m http.server 8000
 
 then visit http://localhost:8000.
 
+## Ways to play
+
+- **Solo dive:** you alone in co-op, with a smaller quota.
+- **Solo vs bots:** versus against three bots.
+- **Same screen:** 2–4 players sharing a keyboard and gamepads; any seat can be a bot.
+- **Online:** host a **public** room (listed for everyone under Online) or a **private** room (join only with its 5-letter code or invite link, `?room=CODE`). Up to 4 people per room; the host can fill empty seats with bots.
+
+Online play is peer-to-peer over WebRTC using [Trystero](https://github.com/dmotz/trystero), which finds other players through public Nostr relays, so no game server is needed and it runs straight from GitHub Pages. The host's browser runs the match: guests send inputs, the host sends back snapshots 20 times a second, and each guest predicts its own diver locally so controls stay responsive. If a guest leaves mid-match a bot takes over their diver; if the host leaves, the room closes. Some strict corporate or school networks block WebRTC.
+
 ## Rules
 
 - **Shifting tide:** every 15 s the global water level moves one tier. The HUD and the yellow wall mark forecast the next direction.
 - **Oxygen and banking:** air drains while your helmet is underwater. Refill by surfacing, standing on a dry ledge, or sitting in an active air vent. Pearls count only once banked, at a shell shrine or an active vent. If you run dry, you drop everything you carry.
+- **Pearls:** swim or walk into a pearl to collect it (the action button also grabs one within reach).
 - **Co-op:** reach the team quota (6 + 4 per diver) before time runs out. A diver who runs dry floats until a teammate touches them or harpoons them. If everyone runs dry, the dive fails.
 - **Versus:** the first diver to bank 5 pearls wins. Bump rivals to knock a pearl loose, or flip levers to shut gates on them.
 - **Match length:** 3, 4 or 5 minutes.
@@ -28,13 +40,14 @@ The game uses movement plus one context-sensitive action button. The button flip
 
 | Seat | Move | Action |
 |---|---|---|
+| Solo / online | WASD or arrows (or gamepad 1, or touch) | F, Space or Enter |
 | Keys 1 | W A S D | F / Space |
 | Keys 2 | Arrows | Enter / `/` |
 | Keys 3 | I J K L | U / O |
 | Keys 4 | Numpad 8 4 5 6 | Numpad 0 |
 | Gamepad | Stick / d-pad, A jumps | B, X or trigger |
 
-Esc pauses and M mutes. Any seat can also be set to touch buttons or a bot.
+Esc opens the menu (and pauses local games), M mutes, and the Full screen button above the game fills the display. Any seat can also be set to touch buttons or a bot.
 
 ## Roles
 
@@ -54,7 +67,8 @@ Each system is a registry you can add to without touching the rest:
 | `js/levels.js` | ASCII dungeon maps (legend at top of file) | Push a new map onto `LEVELS`; the lobby lists it |
 | `js/roles.js` | Roles and gadgets (`use` and `bot` hooks) | Add an entry to `ROLES` |
 | `js/modes.js` | Game modes (`setup`, `check`, `timeUp`, `status`) | Add an entry to `MODES` |
-| `js/input.js` | Keyboard schemes, gamepads, touch | Add a source to `SOURCES`/`makeCtrl` (e.g. online play) |
+| `js/input.js` | Keyboard schemes, gamepads, touch, remote players | Add a source to `SOURCES`/`makeCtrl` |
+| `js/net.js` | Online rooms, public room list, snapshots and prediction | Add fields to `hostSnapshot`/`applySnap` |
 | `js/audio.js` | Synthesized sound effects | Add to `SFX` |
 | `js/game.js` | Simulation: tide, water, physics, pearls, actions | |
 | `js/bot.js` | Grid path-finding bots | |

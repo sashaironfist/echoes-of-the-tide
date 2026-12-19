@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Echoes of the Tide</title>
-<meta name="description" content="A fast 2D multiplayer puzzle-action game for 2 to 4 players: mechanical divers race a shifting tide through a sunken dungeon to bank glowing Echo Pearls before their oxygen runs out.">
+<meta name="description" content="A fast 2D multiplayer puzzle-action game: mechanical divers race a shifting tide through a sunken dungeon to bank glowing Echo Pearls before their oxygen runs out. Play solo, on one screen, or online with friends.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
@@ -12,42 +12,96 @@
 </head>
 <body class="demo">
 <section class="top">
-  <div class="wrap">
-    <div class="head">
-      <div>
-        <h1>Echoes of the Tide</h1>
-        <p>Mechanical divers, one shared tide, three minutes of air to spare. Grab Echo Pearls in the flooded depths and bank them on dry ledges before you run out of oxygen.</p>
-      </div>
-      <button id="soundBtn" class="btn" type="button" aria-pressed="true">Sound on</button>
+  <div class="head wrap">
+    <div>
+      <h1>Echoes of the Tide</h1>
+      <p>Mechanical divers, one shared tide, a few minutes of air to spare. Grab Echo Pearls in the flooded depths and bank them on dry ledges before you run out of oxygen. Play solo, on one screen, or online with friends.</p>
     </div>
+  </div>
 
+  <div id="play">
     <div id="hud">
       <div class="stat"><span>Time</span><b id="clock">4:00</b></div>
       <div class="stat goal"><span id="goalLabel">Team quota</span><b id="goalVal">0 / 0</b><div class="bar"><i id="goalBar"></i></div></div>
       <div class="stat"><span>Tide · <em id="tideNext">Rises in 15 s</em></span><b id="tideVal">Tier 2</b></div>
+      <div id="cards"></div>
+      <div class="tools">
+        <button id="fsBtn" class="btn" type="button">Full screen</button>
+        <button id="soundBtn" class="btn" type="button" aria-pressed="true">Sound on</button>
+        <button id="menuBtn" class="btn" type="button">Menu</button>
+      </div>
     </div>
-    <div id="cards"></div>
 
     <div id="frame">
       <div id="stage">
         <canvas id="cv" aria-label="Game view: side-on cutaway of a flooded dungeon"></canvas>
 
         <div id="lobby" class="ov">
-          <div class="panel">
-            <h2>Set up a dive</h2>
+          <!-- home -->
+          <div class="panel" id="scrHome">
+            <h2>Choose your dive</h2>
+            <div class="me">
+              <label for="nameIn">Your name</label>
+              <input id="nameIn" maxlength="14" autocomplete="nickname" placeholder="Diver">
+              <span class="lbl">Your role</span>
+              <div class="seg" id="roleSeg"></div>
+            </div>
+            <div class="menu">
+              <button id="soloBtn" class="big go" type="button"><b>Solo dive</b><small>Just you against the tide: bank the quota alone</small></button>
+              <button id="soloBotsBtn" class="big" type="button"><b>Solo vs bots</b><small>Versus: race three bots to 5 pearls</small></button>
+              <button id="localBtn" class="big" type="button"><b>Same screen</b><small>2–4 players on one keyboard or gamepads</small></button>
+              <button id="onlineBtn" class="big" type="button"><b>Online</b><small>Public or private rooms with friends</small></button>
+            </div>
+          </div>
+
+          <!-- same-screen setup -->
+          <div class="panel hide" id="scrLocal">
+            <h2>Same-screen dive</h2>
             <div class="row"><span>Mode</span><div class="seg" id="modeSeg"></div></div>
             <p id="modeBlurb" class="blurb"></p>
             <div class="row"><span>Match</span><div class="seg" id="lenSeg"></div></div>
             <div class="row"><span>Dungeon</span><div class="seg" id="levelSeg"></div></div>
             <div id="slots"></div>
-            <div class="actions"><button id="startBtn" class="btn go" type="button">Dive in</button><p id="lobbyNote" class="note"></p></div>
+            <div class="actions"><button id="startBtn" class="btn go" type="button">Dive in</button><button class="btn back" type="button">Back</button><p id="lobbyNote" class="note"></p></div>
+          </div>
+
+          <!-- online: host or find a room -->
+          <div class="panel hide" id="scrOnline">
+            <h2>Play online</h2>
+            <div class="menu two">
+              <button id="hostPubBtn" class="big go" type="button"><b>Host a public room</b><small>Anyone can find it in the list below</small></button>
+              <button id="hostPrivBtn" class="big" type="button"><b>Host a private room</b><small>Only people with the code or link can join</small></button>
+            </div>
+            <form id="joinForm" class="join">
+              <label for="codeIn">Room code</label>
+              <input id="codeIn" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE">
+              <button class="btn" type="submit">Join</button>
+            </form>
+            <h3>Public rooms</h3>
+            <div id="roomList" class="rooms"><p class="note">Looking for rooms…</p></div>
+            <div class="actions"><button class="btn back" type="button">Back</button><p id="onlineNote" class="note"></p></div>
+          </div>
+
+          <!-- room lobby -->
+          <div class="panel hide" id="scrRoom">
+            <h2>Room <span id="roomCode" class="code">·····</span> <small id="roomKind"></small></h2>
+            <div class="share">
+              <input id="shareLink" readonly aria-label="Invite link">
+              <button id="copyBtn" class="btn" type="button">Copy invite link</button>
+            </div>
+            <div class="row"><span>Mode</span><div class="seg" id="rModeSeg"></div></div>
+            <div class="row"><span>Match</span><div class="seg" id="rLenSeg"></div></div>
+            <div class="row"><span>Dungeon</span><div class="seg" id="rLevelSeg"></div></div>
+            <div id="roomSeats"></div>
+            <div class="actions"><button id="roomStart" class="btn go" type="button">Start dive</button><button id="leaveBtn" class="btn" type="button">Leave room</button><p id="roomNote" class="note"></p></div>
           </div>
         </div>
 
         <div id="pause" class="ov hide">
           <div class="panel small">
-            <h2>Paused</h2>
-            <div class="actions"><button id="resumeBtn" class="btn go" type="button">Resume</button><button id="quitBtn" class="btn" type="button">Quit to lobby</button></div>
+            <h2 id="pauseTitle">Paused</h2>
+            <p id="pauseNote" class="blurb hide">The dive keeps going for everyone else while this menu is open.</p>
+            <div class="actions"><button id="resumeBtn" class="btn go" type="button">Resume</button><button id="quitBtn" class="btn" type="button">Quit to menu</button></div>
           </div>
         </div>
 
@@ -56,13 +110,15 @@
             <h2 id="endTitle"></h2>
             <p id="endSub" class="blurb"></p>
             <table class="results"><thead><tr><th>Diver</th><th>Banked</th><th>Grabbed</th><th>Rescues</th></tr></thead><tbody id="endRows"></tbody></table>
-            <div class="actions"><button id="againBtn" class="btn go" type="button">Dive again</button><button id="lobbyBtn" class="btn" type="button">Change setup</button></div>
+            <div class="actions"><button id="againBtn" class="btn go" type="button">Dive again</button><button id="lobbyBtn" class="btn" type="button">Main menu</button><p id="endNote" class="note"></p></div>
           </div>
         </div>
+
+        <div id="toast" class="toast hide" role="status"></div>
       </div>
     </div>
 
-    <div id="touch" class="hide" aria-label="Touch controls for the player set to touch">
+    <div id="touch" class="hide" aria-label="Touch controls">
       <div class="pad">
         <button type="button" data-k="u" aria-label="Up, jump or swim up">▲</button>
         <button type="button" data-k="l" aria-label="Left">◀</button>
@@ -82,15 +138,18 @@
         <h3>The shifting tide</h3>
         <p>Every 15 seconds the water across the whole dungeon rises or falls by one tier. High water lets you swim up to alcoves you can't jump to; low water drains tunnels so you can walk them. The HUD and the yellow mark on the left wall forecast the next shift.</p>
         <h3>Oxygen and banking</h3>
-        <p>Your tank drains while your helmet is under water. Surface, stand on a dry ledge or sit in an air vent's bubble stream to refill. Pearls only count once banked, at a shell shrine on the top ledges or in an active air vent. Run dry and you drop everything you carry.</p>
+        <p>Swim into a pearl to collect it. Your tank drains while your helmet is under water: surface, stand on a dry ledge or sit in an air vent's bubble stream to refill. Pearls only count once banked, at a shell shrine on the top ledges or in an active air vent. Run dry and you drop everything you carry.</p>
         <h3>Modes</h3>
-        <p><b>Co-op:</b> hit the team quota before time runs out. A diver who runs dry floats until a teammate touches them or harpoons them back; if everyone runs dry, the dive fails. <b>Versus:</b> first to bank 5 wins. Bump a rival to knock a pearl loose, or flip a lever to shut a gate in their path.</p>
+        <p><b>Co-op:</b> hit the team quota before time runs out. A diver who runs dry floats until a teammate touches them or harpoons them back; if everyone runs dry, the dive fails. Solo dives use a smaller quota. <b>Versus:</b> first to bank 5 wins. Bump a rival to knock a pearl loose, or flip a lever to shut a gate in their path.</p>
+        <h3>Online</h3>
+        <p>Host a public room to list it for anyone, or a private room and send the invite link. The host's browser runs the match, so the host should keep their tab open. Empty seats can be filled with bots.</p>
       </div>
       <div>
         <h3>Controls</h3>
-        <p>Move, plus one action button that does whatever fits: flip a lever, grab a pearl, bump a rival, or fire your gadget. Up jumps, swims up and climbs ladders; down drops through ledges.</p>
+        <p>Move, plus one action button that does whatever fits: flip a lever, grab a nearby pearl, bump a rival, or fire your gadget. Up jumps, swims up and climbs ladders; down drops through ledges.</p>
         <table class="keys">
           <tbody>
+            <tr><td>Solo / online</td><td>WASD or arrows</td><td>F, Space or Enter</td></tr>
             <tr><td>P1</td><td>W A S D</td><td>F or Space</td></tr>
             <tr><td>P2</td><td>Arrow keys</td><td>Enter or /</td></tr>
             <tr><td>P3</td><td>I J K L</td><td>U or O</td></tr>
@@ -98,7 +157,7 @@
             <tr><td>Gamepad</td><td>Stick or d-pad, A to jump</td><td>B, X or a trigger</td></tr>
           </tbody>
         </table>
-        <p class="note">Any seat can be a keyboard, a gamepad, the on-screen touch buttons or a bot. Esc pauses, M mutes.</p>
+        <p class="note">On touch screens, on-screen buttons appear under the game. Esc opens the menu, M mutes.</p>
       </div>
     </div>
     <h2 class="sub">Roles and gadgets</h2>
@@ -115,6 +174,7 @@
 <script src="js/modes.js"></script>
 <script src="js/bot.js"></script>
 <script src="js/render.js"></script>
+<script src="js/net.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

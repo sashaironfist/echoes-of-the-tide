@@ -15,6 +15,7 @@ const SCHEMES = {
 const GAME_KEYS = new Set(Object.values(SCHEMES).flatMap(s => [...s.u, ...s.d, ...s.l, ...s.r, ...s.a]));
 
 const SOURCES = [
+  { v: 'any', t: 'Keys (WASD or arrows), pad 1, touch' },
   ...Object.entries(SCHEMES).map(([v, s]) => ({ v, t: s.label })),
   { v: 'pad1', t: 'Gamepad 1' }, { v: 'pad2', t: 'Gamepad 2' }, { v: 'pad3', t: 'Gamepad 3' }, { v: 'pad4', t: 'Gamepad 4' },
   { v: 'touch', t: 'Touch buttons' },
@@ -48,7 +49,38 @@ function padCtrl(i) {
 const TOUCH = { l: 0, r: 0, u: 0, d: 0, a: 0 };
 const touchCtrl = () => ({ read: () => ({ x: TOUCH.r - TOUCH.l, y: TOUCH.d - TOUCH.u, act: !!TOUCH.a }) });
 
+/* One player on this device: either key set, gamepad 1 or the touch buttons. */
+function anyCtrl() {
+  const parts = [keyCtrl('kb1'), keyCtrl('kb2'), padCtrl(0), touchCtrl()];
+  return {
+    read() {
+      let x = 0, y = 0, act = false;
+      for (const c of parts) { const r = c.read(); x += r.x; y += r.y; act = act || r.act; }
+      return { x: clamp(x, -1, 1), y: clamp(y, -1, 1), act };
+    },
+  };
+}
+
+/* A diver steered by another player over the network (host side). Action presses
+   arrive as a running count so a quick tap is never lost between packets. */
+function remoteCtrl(peerId) {
+  let seen = 0, pulse = false;
+  return {
+    read() {
+      const s = (typeof NET !== 'undefined' && NET.inputs[peerId]) || { x: 0, y: 0, ap: 0 };
+      if (pulse) { pulse = false; return { x: s.x, y: s.y, act: false }; }
+      if ((s.ap | 0) - seen > 2) seen = (s.ap | 0) - 1; // never replay a backlog of presses
+      if ((s.ap | 0) > seen) { seen++; pulse = true; return { x: s.x, y: s.y, act: true }; }
+      return { x: s.x, y: s.y, act: false };
+    },
+  };
+}
+const idleCtrl = () => ({ read: () => ({ x: 0, y: 0, act: false }) });
+
 function makeCtrl(src) {
+  if (src === 'any') return anyCtrl();
+  if (src === 'view') return idleCtrl();
+  if (src.startsWith('remote:')) return remoteCtrl(src.slice(7));
   if (SCHEMES[src]) return keyCtrl(src);
   if (src.startsWith('pad')) return padCtrl(+src.slice(3) - 1);
   if (src === 'touch') return touchCtrl();

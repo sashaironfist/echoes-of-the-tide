@@ -5,20 +5,27 @@ const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 let VIEW = 1; // canvas pixels per world pixel
 
+/* Canvas resolution follows its on-screen size, capped so big or high-DPI screens
+   don't make every frame fill millions of extra pixels. */
 function fitCanvas() {
-  const r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
-  cv.width = Math.max(1, Math.round(r.width * dpr));
-  cv.height = Math.max(1, Math.round(r.height * dpr));
-  VIEW = cv.width / (40 * T);
+  const r = cv.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const w = Math.min(Math.round(r.width * dpr), 1920);
+  const h = Math.round(w * r.height / Math.max(1, r.width));
+  if (w < 2 || (w === cv.width && h === cv.height)) return;
+  cv.width = w; cv.height = h;
+  if (G) renderStatic(G.lv);
 }
 
 /* ---------- static layers (background + tiles), rendered once per level ---------- */
 function seeded(n) { let s = n; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
 function renderStatic(lv) {
-  const WW = lv.W * T, HH = lv.H * T, S = 2;
-  const mk = () => { const c = document.createElement('canvas'); c.width = WW * S; c.height = HH * S; const x = c.getContext('2d'); x.scale(S, S); return [c, x]; };
-  const [bg, b] = mk();
+  const WW = lv.W * T, HH = lv.H * T, S = Math.max(0.5, cv.width / WW);
+  const layer = document.createElement('canvas');
+  layer.width = Math.max(1, cv.width); layer.height = Math.max(1, Math.round(HH * S));
+  const b = layer.getContext('2d'); b.scale(S, S);
+  const t = b;
   const R = seeded(7);
   const grd = b.createLinearGradient(0, 0, 0, HH);
   grd.addColorStop(0, '#12434b'); grd.addColorStop(0.5, '#0a2c34'); grd.addColorStop(1, '#03151a');
@@ -39,7 +46,6 @@ function renderStatic(lv) {
   }
   for (let i = 0; i < 140; i++) { b.fillStyle = `rgba(200,255,245,${0.05 + R() * 0.12})`; b.fillRect(R() * WW, R() * HH, 1.5, 1.5); }
 
-  const [tl, t] = mk();
   for (let r = 0; r < lv.H; r++) for (let c = 0; c < lv.W; c++) {
     const k = lv.tile[r * lv.W + c], x = c * T, y = r * T;
     const at = (cc, rr) => (cc < 0 || rr < 0 || cc >= lv.W || rr >= lv.H ? TILE.ROCK : lv.tile[rr * lv.W + cc]);
@@ -65,19 +71,33 @@ function renderStatic(lv) {
       t.fillStyle = '#c29a5e'; for (let i = 3; i < T; i += 7) t.fillRect(x + 5, y + i, T - 10, 2);
     }
   }
-  lv.bg = bg; lv.tiles = tl;
+  lv.layer = layer;
+  lv.waterGrad = null;
 }
+
+/* Pearl glow, drawn once and stamped for every pearl. */
+const PEARL_SPRITE = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), m = 32;
+  const gl = x.createRadialGradient(m, m, 2, m, m, 30);
+  gl.addColorStop(0, 'rgba(235,225,255,0.75)'); gl.addColorStop(1, 'rgba(200,180,255,0)');
+  x.fillStyle = gl; x.beginPath(); x.arc(m, m, 30, 0, 7); x.fill();
+  const cg = x.createRadialGradient(m - 3, m - 3, 1, m, m, 11);
+  cg.addColorStop(0, '#ffffff'); cg.addColorStop(1, '#b9c8ff');
+  x.fillStyle = cg; x.beginPath(); x.arc(m, m, 10, 0, 7); x.fill();
+  return c;
+})();
 
 /* ---------- per-frame drawing ---------- */
 function render() {
   const g = G; if (!g) return;
   const lv = g.lv, WW = lv.W * T, HH = lv.H * T;
+  if (!lv.layer || lv.layer.width !== cv.width) renderStatic(lv);
   VIEW = cv.width / WW;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(lv.layer, 0, 0); // 1:1 copy, no scaling
   ctx.setTransform(VIEW, 0, 0, VIEW, 0, 0);
-  ctx.drawImage(lv.bg, 0, 0, WW, HH);
-  waterPath(g); ctx.fillStyle = 'rgba(30,160,170,0.28)'; ctx.fill();
   drawZones(g);
-  ctx.drawImage(lv.tiles, 0, 0, WW, HH);
   drawTierMarks(g);
   for (const v of lv.vents) drawVent(g, v);
   for (const b of lv.banks) drawBank(g, b);
@@ -87,36 +107,34 @@ function render() {
   for (const h of g.hooks) drawHook(h);
   for (const p of g.players) drawDiver(g, p);
   drawParts(g);
-  // front water tint + surface line
-  waterPath(g);
-  const wg = ctx.createLinearGradient(0, 0, 0, HH);
-  wg.addColorStop(0, 'rgba(20,120,140,0.16)'); wg.addColorStop(1, 'rgba(2,24,44,0.5)');
-  ctx.fillStyle = wg; ctx.fill();
-  surfaceLine(g);
+  // one water pass: tint everything below the surface, then the shining edge
+  if (!lv.waterGrad) {
+    lv.waterGrad = ctx.createLinearGradient(0, 0, 0, HH);
+    lv.waterGrad.addColorStop(0, 'rgba(30,150,165,0.30)'); lv.waterGrad.addColorStop(1, 'rgba(2,30,50,0.55)');
+  }
+  const pts = surfacePoints(g);
+  ctx.beginPath(); ctx.moveTo(0, HH);
+  for (let i = 0; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
+  ctx.lineTo(WW, HH); ctx.closePath();
+  ctx.fillStyle = lv.waterGrad; ctx.fill();
+  ctx.beginPath();
+  for (let i = 0; i < pts.length; i += 2) i ? ctx.lineTo(pts[i], pts[i + 1]) : ctx.moveTo(pts[i], pts[i + 1]);
+  ctx.strokeStyle = 'rgba(190,255,248,0.7)'; ctx.lineWidth = 1.5; ctx.stroke();
   for (const p of g.players) drawTag(g, p);
   drawTexts(g);
   drawBanner(g);
 }
 
-function waterPath(g) {
-  const W = g.lv.W, WW = W * T, HH = g.lv.H * T, t = g.time;
-  ctx.beginPath(); ctx.moveTo(0, HH);
-  for (let x = 0; x <= WW; x += 8) {
-    const f = x / T - 0.5, c0 = clamp(fl(f), 0, W - 1), c1 = clamp(c0 + 1, 0, W - 1), k = clamp(f - fl(f), 0, 1);
-    const s = g.surf[c0] * (1 - k) + g.surf[c1] * k;
-    ctx.lineTo(x, s + Math.sin(x * 0.045 + t * 2.2) * 2.2 + Math.sin(x * 0.11 - t * 1.3) * 1.1);
+let SURF_PTS = null;
+function surfacePoints(g) {
+  const W = g.lv.W, WW = W * T, t = g.time, step = 12, n = Math.floor(WW / step) + 1;
+  if (!SURF_PTS || SURF_PTS.length !== n * 2) SURF_PTS = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    const x = i * step, f = x / T - 0.5, c0 = clamp(fl(f), 0, W - 1), c1 = clamp(c0 + 1, 0, W - 1), k = clamp(f - fl(f), 0, 1);
+    SURF_PTS[i * 2] = x;
+    SURF_PTS[i * 2 + 1] = g.surf[c0] * (1 - k) + g.surf[c1] * k + Math.sin(x * 0.045 + t * 2.2) * 2.2 + Math.sin(x * 0.11 - t * 1.3) * 1.1;
   }
-  ctx.lineTo(WW, HH); ctx.closePath();
-}
-function surfaceLine(g) {
-  const W = g.lv.W, WW = W * T, t = g.time;
-  ctx.beginPath();
-  for (let x = 0; x <= WW; x += 8) {
-    const f = x / T - 0.5, c0 = clamp(fl(f), 0, W - 1), c1 = clamp(c0 + 1, 0, W - 1), k = clamp(f - fl(f), 0, 1);
-    const y = g.surf[c0] * (1 - k) + g.surf[c1] * k + Math.sin(x * 0.045 + t * 2.2) * 2.2 + Math.sin(x * 0.11 - t * 1.3) * 1.1;
-    x ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-  }
-  ctx.strokeStyle = 'rgba(190,255,248,0.7)'; ctx.lineWidth = 1.5; ctx.stroke();
+  return SURF_PTS;
 }
 
 function drawTierMarks(g) {
@@ -209,12 +227,7 @@ function drawPearl(g, e) {
   const pulse = (g.time * 0.42 + e.ph) % 1;
   ctx.strokeStyle = `rgba(217,201,255,${(1 - pulse) * 0.5})`; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.arc(e.x, e.y, 6 + pulse * 26, 0, 7); ctx.stroke();
-  const gl = ctx.createRadialGradient(e.x, e.y, 1, e.x, e.y, 15);
-  gl.addColorStop(0, 'rgba(235,225,255,0.7)'); gl.addColorStop(1, 'rgba(200,180,255,0)');
-  ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(e.x, e.y, 15, 0, 7); ctx.fill();
-  const cg = ctx.createRadialGradient(e.x - 1.5, e.y - 1.5, 0.5, e.x, e.y, 5.5);
-  cg.addColorStop(0, '#ffffff'); cg.addColorStop(1, '#b9c8ff');
-  ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(e.x, e.y, 5, 0, 7); ctx.fill();
+  ctx.drawImage(PEARL_SPRITE, e.x - 16, e.y - 16, 32, 32);
 }
 
 function drawHook(h) {

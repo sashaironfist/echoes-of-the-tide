@@ -1,42 +1,63 @@
-/* Echoes of the Tide — lobby, HUD, overlays and the main loop. */
+/* Echoes of the Tide — menus, HUD, overlays and the main loop. */
 'use strict';
 {
   const $ = id => document.getElementById(id);
   const STORE = 'echoes-of-the-tide-settings';
   const roleIds = Object.keys(ROLES);
   const coarse = matchMedia('(pointer: coarse)').matches;
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  /* ---------- settings ---------- */
   const DEFAULTS = {
-    mode: 'coop', minutes: 4, level: LEVELS[0].id,
+    name: '', role: 'pump', mode: 'coop', minutes: 4, level: LEVELS[0].id,
     slots: [
-      { src: coarse ? 'touch' : 'kb1', role: 'pump' },
-      { src: 'bot', role: 'anchor' },
-      { src: 'bot', role: 'harpoon' },
-      { src: 'off', role: 'pump' },
+      { src: coarse ? 'touch' : 'kb1', role: 'pump' }, { src: 'kb2', role: 'anchor' },
+      { src: 'bot', role: 'harpoon' }, { src: 'off', role: 'pump' },
     ],
   };
   let S = load();
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(STORE));
-      if (s && s.slots && s.slots.length === 4) return { ...DEFAULTS, ...s };
+      if (s && Array.isArray(s.slots) && s.slots.length === 4) return { ...DEFAULTS, ...s };
     } catch (e) { /* storage unavailable */ }
     return structuredClone(DEFAULTS);
   }
   function save() { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* ignore */ } }
+  const me = () => ({ name: S.name || 'Diver', role: S.role });
 
   let paused = false;
-  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let screen = 'home';
 
-  /* ---------- lobby ---------- */
-  function seg(el, opts, cur, on) {
-    el.innerHTML = opts.map(o => `<button type="button" data-v="${o.v}" aria-pressed="${String(o.v) === String(cur)}">${esc(o.t)}</button>`).join('');
-    el.onclick = e => { const b = e.target.closest('button'); if (b) { on(b.dataset.v); drawLobby(); } };
+  /* ---------- small UI helpers ---------- */
+  function seg(el, opts, cur, on, disabled) {
+    el.innerHTML = opts.map(o => `<button type="button" data-v="${esc(o.v)}" aria-pressed="${String(o.v) === String(cur)}"${disabled ? ' disabled' : ''}>${esc(o.t)}</button>`).join('');
+    el.onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) on(b.dataset.v); };
   }
-  function drawLobby() {
-    seg($('modeSeg'), Object.entries(MODES).map(([v, m]) => ({ v, t: m.name })), S.mode, v => { S.mode = v; save(); });
-    seg($('lenSeg'), [3, 4, 5].map(v => ({ v, t: `${v} min` })), S.minutes, v => { S.minutes = +v; save(); });
-    seg($('levelSeg'), LEVELS.map(l => ({ v: l.id, t: l.name })), S.level, v => { S.level = v; save(); });
+  const MODE_OPTS = () => Object.entries(MODES).map(([v, m]) => ({ v, t: m.name }));
+  const LEN_OPTS = [3, 4, 5].map(v => ({ v, t: `${v} min` }));
+  const LEVEL_OPTS = () => LEVELS.map(l => ({ v: l.id, t: l.name }));
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.remove('hide');
+    clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hide'), 5000);
+  }
+  function show(id, on) { $(id).classList.toggle('hide', !on); }
+  function go(name) {
+    screen = name;
+    for (const s of ['Home', 'Local', 'Online', 'Room']) show(`scr${s}`, s.toLowerCase() === name);
+    show('lobby', true);
+    draw();
+  }
+
+  /* ---------- screens ---------- */
+  function drawHome() {
+    $('nameIn').value = S.name;
+    seg($('roleSeg'), roleIds.map(r => ({ v: r, t: ROLES[r].name })), S.role, v => { S.role = v; save(); drawHome(); });
+  }
+  function drawLocal() {
+    seg($('modeSeg'), MODE_OPTS(), S.mode, v => { S.mode = v; save(); drawLocal(); });
+    seg($('lenSeg'), LEN_OPTS, S.minutes, v => { S.minutes = +v; save(); drawLocal(); });
+    seg($('levelSeg'), LEVEL_OPTS(), S.level, v => { S.level = v; save(); drawLocal(); });
     $('modeBlurb').textContent = MODES[S.mode].blurb;
     $('slots').innerHTML = S.slots.map((s, i) => `
       <div class="slot${s.src === 'off' ? ' off' : ''}" style="--pc:${COLORS[i]}">
@@ -47,100 +68,241 @@
           <select id="role${i}" data-i="${i}" data-k="role"${s.src === 'off' ? ' disabled' : ''}>${roleIds.map(r => `<option value="${r}"${r === s.role ? ' selected' : ''}>${esc(ROLES[r].name)}</option>`).join('')}</select></label>
       </div>`).join('');
     const n = S.slots.filter(s => s.src !== 'off').length;
-    const keys = S.slots.filter(s => s.src !== 'off' && s.src !== 'bot').map(s => s.src);
+    const keys = S.slots.filter(s => !['off', 'bot'].includes(s.src)).map(s => s.src);
     const dup = keys.find((k, i) => keys.indexOf(k) !== i);
-    $('startBtn').disabled = n < 2;
-    $('lobbyNote').textContent = n < 2 ? 'Fill at least two seats (bots count).'
+    const needTwo = S.mode === 'versus' && n < 2;
+    $('startBtn').disabled = n < 1 || needTwo;
+    $('lobbyNote').textContent = n < 1 ? 'Fill at least one seat.'
+      : needTwo ? 'Versus needs two divers: set a seat to Bot.'
       : dup ? 'Two players share one control scheme: they will move together.'
-      : `${n} divers ready. Esc pauses, M mutes.`;
-    $('touch').classList.toggle('hide', !S.slots.some(s => s.src === 'touch'));
+      : `${n} diver${n > 1 ? 's' : ''} ready.`;
   }
   $('slots').addEventListener('change', e => {
     const t = e.target; if (!t.dataset.k) return;
-    S.slots[+t.dataset.i][t.dataset.k] = t.value; save(); drawLobby();
+    S.slots[+t.dataset.i][t.dataset.k] = t.value; save(); drawLocal();
   });
+
+  function drawRooms() {
+    const list = Object.values(NET.ads).sort((a, b) => a.started - b.started || b.people - a.people);
+    $('roomList').innerHTML = !NET.lobby ? '<p class="note">Connecting to the room list…</p>'
+      : list.length ? list.map(r => `
+        <div class="roomrow">
+          <div><b>${esc(r.name)}</b><small>${esc(MODES[r.mode].name)} · ${esc((LEVELS.find(l => l.id === r.level) || LEVELS[0]).name)} · ${r.minutes} min</small></div>
+          <span>${r.people} in · ${r.started ? 'mid-dive' : `${r.open} open`}</span>
+          <button class="btn" type="button" data-code="${esc(r.code)}"${r.started || !r.open ? ' disabled' : ''}>Join</button>
+        </div>`).join('')
+      : '<p class="note">No public rooms right now. Host one, and it will show up here for everyone.</p>';
+  }
+  $('roomList').addEventListener('click', e => { const b = e.target.closest('[data-code]'); if (b) joinCode(b.dataset.code); });
+
+  function drawRoom() {
+    const host = NET.role === 'host';
+    $('roomCode').textContent = NET.code || '·····';
+    $('roomKind').textContent = NET.role === 'host' ? (NET.isPublic ? 'Public, listed for everyone' : 'Private, invite only') : (NET.hostId ? 'Connected' : 'Connecting…');
+    const link = `${location.origin}${location.pathname}?room=${NET.code || ''}`;
+    $('shareLink').value = link;
+    const st = NET.settings || { mode: 'coop', minutes: 4, level: LEVELS[0].id };
+    seg($('rModeSeg'), MODE_OPTS(), st.mode, v => hostSetting('mode', v), !host);
+    seg($('rLenSeg'), LEN_OPTS, st.minutes, v => hostSetting('minutes', +v), !host);
+    seg($('rLevelSeg'), LEVEL_OPTS(), st.level, v => hostSetting('level', v), !host);
+    $('roomSeats').innerHTML = (NET.seats.length ? NET.seats : [{ kind: 'off' }, { kind: 'off' }, { kind: 'off' }, { kind: 'off' }]).map((s, i) => {
+      const mine = s.peer && s.peer === NET.selfId;
+      const who = s.kind === 'host' || s.kind === 'peer' ? `${esc(s.name)}${mine ? ' (you)' : ''}${s.kind === 'host' ? ' · host' : ''}`
+        : s.kind === 'bot' ? 'Bot' : 'Open seat';
+      const roleCtl = mine
+        ? `<select data-myrole aria-label="Your role">${roleIds.map(r => `<option value="${r}"${r === s.role ? ' selected' : ''}>${esc(ROLES[r].name)}</option>`).join('')}</select>`
+        : s.kind === 'off' ? '' : `<span class="rolename">${esc(ROLES[s.role] ? ROLES[s.role].name : '')}</span>`;
+      const seatCtl = host && (s.kind === 'off' || s.kind === 'bot')
+        ? `<select data-seat="${i}" aria-label="Seat ${i + 1}"><option value="off"${s.kind === 'off' ? ' selected' : ''}>Open for a player</option><option value="bot"${s.kind === 'bot' ? ' selected' : ''}>Bot</option></select>` : '';
+      return `<div class="slot${s.kind === 'off' ? ' off' : ''}" style="--pc:${COLORS[i]}"><b>P${i + 1}</b><span class="who">${who}</span>${roleCtl}${seatCtl}</div>`;
+    }).join('');
+    const filled = NET.seats.filter(s => s.kind !== 'off').length;
+    const canStart = host && !NET.started && filled >= (st.mode === 'versus' ? 2 : 1);
+    $('roomStart').classList.toggle('hide', !host);
+    $('roomStart').disabled = !canStart;
+    $('roomNote').textContent = !NET.room ? 'Connecting…'
+      : host ? (filled < 2 && st.mode === 'versus' ? 'Versus needs two divers: wait for a friend or add a bot.' : 'Share the code or link. Start when everyone is in.')
+      : NET.hostId ? 'Waiting for the host to start the dive.' : 'Looking for the room…';
+  }
+  $('roomSeats').addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset.seat !== undefined) hostSetSeat(+t.dataset.seat, t.value);
+    else if (t.hasAttribute('data-myrole')) { S.role = t.value; save(); netPickRole(t.value, S.name || 'Diver'); }
+  });
+
+  function draw() {
+    if (screen === 'home') drawHome();
+    else if (screen === 'local') drawLocal();
+    else if (screen === 'online') drawRooms();
+    else if (screen === 'room') drawRoom();
+  }
+  NET.onChange = () => { if (screen === 'room') drawRoom(); };
+  NET.onRooms = () => { if (screen === 'online') drawRooms(); };
+  NET.onLeft = msg => { toast(msg); backToMenu('online'); };
+  NET.onStart = payload => {
+    if (!payload) { // host went back to the room after a match
+      document.body.classList.add('demo'); startDemo(); go('room'); return;
+    }
+    beginMatch(() => startOnlineMatch(payload));
+  };
 
   /* ---------- HUD ---------- */
   let cardEls = [];
   function buildHud(g) {
     $('cards').innerHTML = g.players.map(p => `
-      <div class="card" style="--pc:${p.color}">
-        <div class="ct"><b>${p.name}</b><span>${esc(p.role.name)}</span><em>${p.bot ? 'Bot' : esc((SOURCES.find(s => s.v === p.src) || {}).t || '')}</em></div>
+      <div class="card${p === g.me ? ' mine' : ''}" style="--pc:${p.color}">
+        <div class="ct"><b>${p.name}</b><span>${esc(p.nick && !p.bot ? p.nick : p.role.name)}</span>${p.bot ? '<em>Bot</em>' : ''}</div>
         <div class="bar" title="Oxygen"><i></i></div>
-        <div class="cs"><span class="carry"></span><span class="bank"></span><span class="gad"></span></div>
+        <div class="cs"><span class="info"></span><span class="gad"></span></div>
       </div>`).join('');
-    cardEls = [...$('cards').children].map(el => ({ el, o2: el.querySelector('.bar i'), carry: el.querySelector('.carry'), bank: el.querySelector('.bank'), gad: el.querySelector('.gad'), last: {} }));
+    cardEls = [...$('cards').children].map(el => ({ el, o2: el.querySelector('.bar i'), info: el.querySelector('.info'), gad: el.querySelector('.gad'), last: {} }));
   }
   const setText = (el, cache, k, v) => { if (cache[k] !== v) { cache[k] = v; el.textContent = v; } };
+  const hudCache = {};
   function updHud(g) {
     if (g.demo) return;
-    setText($('clock'), updHud, 'c', fmtTime(g.timeLeft));
+    setText($('clock'), hudCache, 'c', fmtTime(g.timeLeft));
     const st = g.mode.status(g);
-    setText($('goalLabel'), updHud, 'gl', st.label);
-    setText($('goalVal'), updHud, 'gv', st.value);
-    $('goalBar').style.width = `${clamp(st.pct, 0, 1) * 100}%`;
-    setText($('tideVal'), updHud, 'tv', `Tier ${g.level} of ${g.lv.maxLevel}`);
-    setText($('tideNext'), updHud, 'tn', `${g.tideDir > 0 ? 'Rises' : 'Falls'} in ${Math.ceil(g.tideT)} s`);
+    setText($('goalLabel'), hudCache, 'gl', st.label);
+    setText($('goalVal'), hudCache, 'gv', st.value);
+    $('goalBar').style.width = `${Math.round(clamp(st.pct, 0, 1) * 100)}%`;
+    setText($('tideVal'), hudCache, 'tv', `Tier ${g.level} of ${g.lv.maxLevel}`);
+    setText($('tideNext'), hudCache, 'tn', `${g.tideDir > 0 ? 'Rises' : 'Falls'} in ${Math.ceil(g.tideT)} s`);
     $('tideNext').classList.toggle('warn', g.tideT < 3);
     g.players.forEach((p, i) => {
       const c = cardEls[i]; if (!c) return;
-      c.o2.style.width = `${p.o2}%`;
-      c.o2.style.background = p.o2 < 25 ? '#ff5d5d' : p.o2 < 50 ? '#ffd23f' : '#5fe0cf';
+      const o2 = Math.round(p.o2);
+      if (c.last.o2 !== o2) {
+        c.last.o2 = o2;
+        c.o2.style.width = `${o2}%`;
+        c.o2.style.background = o2 < 25 ? '#ff5d5d' : o2 < 50 ? '#ffd23f' : '#5fe0cf';
+      }
       c.el.classList.toggle('out', p.stranded);
-      setText(c.carry, c.last, 'c', p.stranded ? 'Out of air' : `Carrying ${p.carry}`);
-      setText(c.bank, c.last, 'b', `Banked ${p.banked}`);
-      setText(c.gad, c.last, 'g', p.cd > 0 ? `${p.role.name} ${Math.ceil(p.cd)} s` : `${p.role.name} ready`);
+      setText(c.info, c.last, 'i', p.stranded ? 'Out of air' : `${p.carry} carried · ${p.banked} banked`);
+      setText(c.gad, c.last, 'g', p.cd > 0 ? `${p.role.name} ${Math.ceil(p.cd)}s` : `${p.role.name} ready`);
     });
   }
 
   /* ---------- flow ---------- */
-  function show(id, on) { $(id).classList.toggle('hide', !on); }
   function startDemo() {
-    newMatch({ ...S, mode: 'coop', minutes: 5, slots: [0, 1, 2, 3].map(i => ({ src: 'bot', role: roleIds[i % roleIds.length] })) }, true);
+    newMatch({ mode: 'coop', minutes: 5, level: S.level, slots: [0, 1, 2, 3].map(i => ({ src: 'bot', role: roleIds[i % roleIds.length] })) }, true);
     paused = false;
     document.body.classList.add('demo');
-    show('lobby', true); show('end', false); show('pause', false);
-    drawLobby();
+    show('end', false); show('pause', false);
+    $('touch').classList.add('hide');
+    layout();
   }
-  function startMatch() {
+  function backToMenu(where = 'home') {
+    if (NET.role) netLeave();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    startDemo();
+    go(where);
+    if (where === 'online') browse();
+  }
+  function beginMatch(build) {
     audioInit();
     if (document.activeElement) document.activeElement.blur();
-    newMatch(S, false);
-    buildHud(G);
+    const g = build();
+    buildHud(g);
     paused = false;
     document.body.classList.remove('demo');
     show('lobby', false); show('end', false); show('pause', false);
+    const usesTouch = g.players.some(p => p.local && (p.src === 'touch' || (p.src === 'any' && coarse)));
+    $('touch').classList.toggle('hide', !usesTouch);
+    layout();
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
+  let lastLocal = null;
+  function playLocal(settings) { lastLocal = settings; beginMatch(() => newMatch(settings, false)); }
+  const solo = () => playLocal({ mode: 'coop', minutes: S.minutes, level: S.level, slots: [{ src: 'any', role: S.role }, { src: 'off', role: 'pump' }, { src: 'off', role: 'pump' }, { src: 'off', role: 'pump' }] });
+  const soloBots = () => playLocal({ mode: 'versus', minutes: S.minutes, level: S.level, slots: [{ src: 'any', role: S.role }, ...roleIds.concat(roleIds).filter(r => r !== S.role).slice(0, 3).map(r => ({ src: 'bot', role: r }))] });
+
+  async function browse() {
+    $('onlineNote').textContent = '';
+    drawRooms();
+    try { await netBrowse(); drawRooms(); }
+    catch (e) { $('onlineNote').textContent = "Couldn't load online play. Check your connection and try again."; }
+  }
+  async function host(pub) {
+    go('room');
+    try { await netHost(pub, me(), S); drawRoom(); }
+    catch (e) { toast("Couldn't open a room. Check your connection and try again."); backToMenu('online'); }
+  }
+  async function joinCode(code) {
+    code = cleanCode(code);
+    if (code.length !== 5) { $('onlineNote').textContent = 'Room codes are 5 letters or numbers.'; return; }
+    go('room');
+    try { await netJoin(code, me()); drawRoom(); }
+    catch (e) { toast("Couldn't reach that room. Check your connection and try again."); backToMenu('online'); }
+  }
+
   window.onMatchOver = g => {
     const r = g.result;
     $('endTitle').textContent = r.title;
     $('endSub').textContent = r.sub;
     const rows = [...g.players].sort((a, b) => b.banked - a.banked);
-    $('endRows').innerHTML = rows.map(p => `<tr style="--pc:${p.color}"><td><b>${p.name}</b> ${esc(p.role.name)}${p.bot ? ' (bot)' : ''}</td><td>${p.banked}</td><td>${p.grabbed}</td><td>${p.rescues}</td></tr>`).join('');
-    setTimeout(() => { show('end', true); $('againBtn').focus(); }, 900);
+    $('endRows').innerHTML = rows.map(p => `<tr style="--pc:${p.color}"><td><b>${p.name}</b> ${esc(p.nick && !p.bot ? p.nick : p.role.name)}${p.bot ? ' (bot)' : ''}</td><td>${p.banked}</td><td>${p.grabbed}</td><td>${p.rescues}</td></tr>`).join('');
+    const online = !!g.net, isHost = g.net === 'host';
+    $('againBtn').textContent = online ? 'Back to room' : 'Dive again';
+    $('againBtn').classList.toggle('hide', online && !isHost);
+    $('lobbyBtn').textContent = online ? 'Leave room' : 'Main menu';
+    $('endNote').textContent = online && !isHost ? 'Waiting for the host to pick the next dive.' : '';
+    setTimeout(() => { if (G === g) { show('end', true); $(online && !isHost ? 'lobbyBtn' : 'againBtn').focus(); } }, 900);
   };
   function setPause(on) {
     if (!G || G.demo || G.state === 'over') return;
-    paused = on; show('pause', on);
+    const online = !!G.net;
+    paused = on && !online; // online matches never stop for one player
+    show('pause', on);
+    $('pauseTitle').textContent = online ? 'Menu' : 'Paused';
+    show('pauseNote', online);
+    $('quitBtn').textContent = online ? 'Leave room' : 'Quit to menu';
     if (on) $('resumeBtn').focus(); else if (document.activeElement) document.activeElement.blur();
   }
 
-  $('startBtn').onclick = startMatch;
-  $('againBtn').onclick = startMatch;
-  $('lobbyBtn').onclick = startDemo;
+  /* ---------- wiring ---------- */
+  $('nameIn').addEventListener('input', e => { S.name = e.target.value.slice(0, 14); save(); });
+  $('soloBtn').onclick = solo;
+  $('soloBotsBtn').onclick = soloBots;
+  $('localBtn').onclick = () => go('local');
+  $('onlineBtn').onclick = () => { go('online'); browse(); };
+  $('startBtn').onclick = () => playLocal({ mode: S.mode, minutes: S.minutes, level: S.level, slots: S.slots.map(s => ({ ...s })) });
+  $('hostPubBtn').onclick = () => host(true);
+  $('hostPrivBtn').onclick = () => host(false);
+  $('joinForm').addEventListener('submit', e => { e.preventDefault(); joinCode($('codeIn').value); });
+  $('codeIn').addEventListener('input', e => { e.target.value = cleanCode(e.target.value); });
+  for (const b of document.querySelectorAll('.back')) b.onclick = () => backToMenu('home');
+  $('roomStart').onclick = hostStart;
+  $('leaveBtn').onclick = () => backToMenu('online');
+  $('copyBtn').onclick = async () => {
+    try { await navigator.clipboard.writeText($('shareLink').value); $('copyBtn').textContent = 'Copied'; }
+    catch (e) { $('shareLink').select(); $('copyBtn').textContent = 'Press Ctrl+C'; }
+    setTimeout(() => { $('copyBtn').textContent = 'Copy invite link'; }, 2000);
+  };
+  $('againBtn').onclick = () => {
+    if (G && G.net === 'host') { hostBackToRoom(); startDemo(); go('room'); }
+    else if (lastLocal) playLocal(lastLocal);
+  };
+  $('lobbyBtn').onclick = () => backToMenu(G && G.net ? 'online' : 'home');
   $('resumeBtn').onclick = () => setPause(false);
-  $('quitBtn').onclick = startDemo;
+  $('quitBtn').onclick = () => backToMenu(G && G.net ? 'online' : 'home');
+  $('menuBtn').onclick = () => setPause(true);
   $('soundBtn').onclick = () => { audioInit(); AU.on = !AU.on; $('soundBtn').textContent = AU.on ? 'Sound on' : 'Sound off'; $('soundBtn').setAttribute('aria-pressed', AU.on); };
+  $('fsBtn').onclick = () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else ($('play').requestFullscreen ? $('play').requestFullscreen() : Promise.reject()).catch(() => toast('Full screen is not available in this browser.'));
+  };
+  document.addEventListener('fullscreenchange', () => { $('fsBtn').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
 
   addEventListener('keydown', e => {
     KEYS[e.code] = true;
-    const playing = G && !G.demo && G.state !== 'over' && !paused;
-    if (playing && GAME_KEYS.has(e.code)) e.preventDefault();
-    if (e.code === 'Escape' || (e.code === 'KeyP' && playing)) setPause(!paused);
-    if (e.code === 'KeyM' && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) $('soundBtn').click();
+    const typing = /INPUT|SELECT|TEXTAREA/.test(e.target.tagName);
+    const playing = G && !G.demo && G.state !== 'over' && $('pause').classList.contains('hide');
+    if (playing && GAME_KEYS.has(e.code) && !typing) e.preventDefault();
+    if (e.code === 'Escape' || (e.code === 'KeyP' && playing)) setPause($('pause').classList.contains('hide'));
+    if (e.code === 'KeyM' && !typing) $('soundBtn').click();
   });
 
-  // touch pad
   for (const b of document.querySelectorAll('#touch [data-k]')) {
     const k = b.dataset.k;
     const on = e => { e.preventDefault(); TOUCH[k] = 1; b.classList.add('on'); };
@@ -149,30 +311,64 @@
     b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
   }
 
-  // role cards in the guide below the game
   $('roleCards').innerHTML = roleIds.map(r => `<article style="--rc:${ROLES[r].tint}"><h3>${esc(ROLES[r].name)}</h3><p>${esc(ROLES[r].blurb)}</p><small>Cooldown ${ROLES[r].cd} s</small></article>`).join('');
 
+  /* Size the playfield to the largest 8:5 box that fits under the HUD. */
+  function layout() {
+    const play = $('play'), demo = document.body.classList.contains('demo');
+    const availW = play.clientWidth - 24;
+    let w;
+    if (demo) w = Math.min(availW, 1240);
+    else {
+      const used = $('hud').offsetHeight + ($('touch').classList.contains('hide') ? 0 : $('touch').offsetHeight + 8) + 28;
+      const availH = (document.fullscreenElement ? window.innerHeight : document.documentElement.clientHeight) - used;
+      w = Math.max(320, Math.min(availW, (availH - 16) * 1.6 + 16));
+    }
+    play.style.setProperty('--fw', `${Math.floor(w)}px`);
+  }
+  addEventListener('resize', layout);
+  document.addEventListener('fullscreenchange', () => setTimeout(layout, 50));
+  new ResizeObserver(layout).observe($('hud'));
   new ResizeObserver(fitCanvas).observe(cv);
+  layout();
   fitCanvas();
 
-  /* ---------- main loop (fixed 120 Hz simulation) ---------- */
-  const STEP = 1 / 120;
-  let last = performance.now(), acc = 0;
-  function frame(now) {
-    let dt = (now - last) / 1000; last = now;
-    if (dt > 0.1) dt = 0.1;
-    if (G && !paused) {
-      acc += dt;
-      while (acc >= STEP) { tick(STEP); acc -= STEP; }
-      updHud(G);
+  /* ---------- main loop: 60 Hz fixed-step simulation, HUD at 10 Hz ---------- */
+  const STEP = 1 / 60;
+  let last = performance.now(), acc = 0, hudT = 0;
+  function advance(dt) {
+    if (!G) return;
+    if (!paused) {
+      acc = Math.min(acc + dt, 0.25);
+      while (acc >= STEP) {
+        if (G.net === 'client') clientTick(G, STEP); else tick(STEP);
+        acc -= STEP;
+      }
     }
+    if (G.net === 'host') hostSnapshot(G, dt);
+    if ((hudT -= dt) <= 0) { hudT = 0.1; updHud(G); }
+  }
+  function frame(now) {
+    const dt = Math.min((now - last) / 1000, 0.1); last = now;
+    advance(dt);
     render();
     requestAnimationFrame(frame);
   }
+  // Background or throttled tabs get few animation frames. In online matches keep the
+  // simulation (and the host's snapshots) on real time anyway, so nobody is held back.
+  setInterval(() => {
+    const now = performance.now();
+    if (G && G.net && now - last > 100) { advance(Math.min((now - last) / 1000, 0.25)); last = now; }
+  }, 50);
 
-  // Keep lobby choices across live reloads of the page.
   const hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) hot.snapshot(() => ({ settings: S }));
-  const boot = d => { if (d && d.settings) S = d.settings; startDemo(); requestAnimationFrame(frame); };
+  const boot = d => {
+    if (d && d.settings) S = { ...DEFAULTS, ...d.settings };
+    startDemo();
+    const code = cleanCode(new URLSearchParams(location.search).get('room'));
+    if (code.length === 5) joinCode(code); else go('home');
+    requestAnimationFrame(frame);
+  };
   if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data || {});
 }

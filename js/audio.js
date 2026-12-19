@@ -58,4 +58,8 @@ const SFX = {
   lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.35, { type: 'triangle', delay: i * 0.12, vol: 0.2 })),
 };
 
-function sfx(name) { if (G && G.demo) return; const f = SFX[name]; if (f) f(); }
+function sfx(name) {
+  if (G && G.demo) return;
+  if (G && G.netEv && name !== 'jump' && name !== 'low') G.netEv.push(['s', name]); // replay on online clients
+  const f = SFX[name]; if (f) f();
+}
