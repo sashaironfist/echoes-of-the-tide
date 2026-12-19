@@ -59,10 +59,15 @@
     const t = $('toast'); t.textContent = msg; t.classList.remove('hide');
     clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hide'), 5000);
   }
-  function show(id, on) { $(id).classList.toggle('hide', !on); }
+  function show(id, on) {
+    $(id).classList.toggle('hide', !on);
+    // Lock page scrolling while a full-window overlay is up.
+    document.body.classList.toggle('ovopen', ['lobby', 'pause', 'end'].some(o => !$(o).classList.contains('hide')));
+  }
   function go(name) {
     screen = name;
-    for (const s of ['Home', 'Local', 'Online', 'Room', 'Custom']) show(`scr${s}`, s.toLowerCase() === name);
+    for (const s of ['Home', 'Local', 'Online', 'Room', 'Custom', 'Help']) show(`scr${s}`, s.toLowerCase() === name);
+    $('lobby').scrollTop = 0;
     show('lobby', true);
     draw();
   }
@@ -355,6 +360,12 @@
     b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
   }
 
+  { // Move the page's guide into the How to play screen, so it is reachable from the menu.
+    const guide = document.querySelector('.guide');
+    if (guide) { $('helpBody').append(...guide.querySelector('.wrap').children); guide.remove(); }
+  }
+  $('helpBtn').onclick = () => go('help');
+  $('helpBack').onclick = () => go('home');
   $('roleCards').innerHTML = roleIds.map(r => `<article style="--rc:${ROLES[r].tint}"><h3>${esc(ROLES[r].name)}</h3><p>${esc(ROLES[r].blurb)}</p><small>Cooldown ${ROLES[r].cd} s</small></article>`).join('');
 
   /* Size the playfield to the largest 8:5 box that fits under the HUD. */

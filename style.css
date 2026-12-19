@@ -70,8 +70,15 @@ body.demo #hud { display: none; }
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 /* overlays */
-.ov { position: absolute; inset: 0; display: grid; place-items: safe center; padding: 14px; overflow: auto; background: rgba(3, 19, 23, 0.5); }
-#lobby { background: linear-gradient(90deg, rgba(3, 19, 23, 0.3), rgba(3, 19, 23, 0.65)); }
+/* Menus and the pause/end screens cover the whole window (not just the playfield),
+   so they always fit; anything taller than the window scrolls inside the overlay. */
+.ov { position: fixed; inset: 0; z-index: 20; display: grid; place-items: safe center; padding: 16px; overflow: auto; overscroll-behavior: contain; background: rgba(3, 19, 23, 0.62); }
+#lobby { background: rgba(3, 19, 23, 0.5); }
+body.ovopen { overflow: hidden; }
+.helpbody { display: grid; gap: 12px; }
+.helpbody h2.sub { font-size: 22px; margin-top: 6px; }
+.helpbody .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+#scrHelp { width: min(980px, 100%); }
 .panel { background: rgba(7, 38, 45, 0.96); border: 1px solid #2a6670; border-radius: 14px; padding: 18px 20px; width: min(680px, 100%); color: #e6f6f2; display: grid; gap: 12px; }
 .panel.small { width: min(480px, 100%); }
 .panel h2 { font-size: 30px; color: #f2fbf8; }
@@ -149,6 +156,27 @@ input, select { font: 500 16px Rubik, sans-serif; min-height: 42px; padding: 0 1
 .roles h3 { margin: 0 0 6px; }
 .roles small { color: var(--mute); font-size: 13px; }
 
+/* Short windows (laptops with display scaling, landscape phones): tighten the menus. */
+@media (max-height: 760px) {
+  .ov { padding: 8px; }
+  .panel { padding: 12px 16px; gap: 8px; }
+  .panel h2 { font-size: 24px; }
+  .big { padding: 8px 12px; }
+  .btn { min-height: 38px; }
+  .seg button { min-height: 34px; }
+  #hud { gap: 4px; }
+  .stat { padding: 2px 8px; }
+  .stat span { font-size: 12px; }
+  .stat b { font-size: 17px; }
+  .tools .btn { min-height: 30px; padding: 0 10px; font-size: 13px; }
+  #play { gap: 4px; }
+}
+@media (max-height: 520px) {
+  .head { display: none; }
+  .panel h2 { font-size: 20px; }
+  .big small, .blurb { font-size: 13px; }
+}
+
 @media (max-width: 700px) {
   .menu { grid-template-columns: 1fr; }
   .slot, #roomSeats .slot { grid-template-columns: 30px minmax(0, 1fr); }
@@ -160,4 +188,10 @@ input, select { font: 500 16px Rubik, sans-serif; min-height: 42px; padding: 0 1
   .roomrow { grid-template-columns: minmax(0, 1fr) auto; }
   .roomrow span { grid-column: 1; grid-row: 2; }
   .tools .btn { min-height: 36px; }
+}
+
+/* Keep a tall menu's main buttons in view while its settings scroll. */
+#scrLocal > .actions, #scrRoom > .actions, #scrCustom > .actions, #scrHelp > .actions {
+  position: sticky; bottom: -12px; z-index: 1; margin: 0 -16px -12px; padding: 10px 16px;
+  background: rgba(7, 38, 45, 0.98); border-top: 1px solid #2a6670; border-radius: 0 0 14px 14px;
 }
