@@ -53,6 +53,13 @@ class Bot {
   constructor() {
     this.path = null; this.plan = Math.random() * 0.3; this.stuckT = 0; this.lx = 0; this.ly = 0;
     this.jig = 0; this.jx = 1; this.held = false; this.goal = null;
+    this.quirk = Math.random() * 1000; // each bot has its own taste in pearls
+  }
+  /* Small per-bot preference (0-3 tiles) so bots spread out instead of moving as a pack,
+     and a pull toward the pearl it already picked so it doesn't flip-flop. */
+  bias(e) {
+    const taste = (Math.sin(this.quirk + e.x * 0.13 + e.y * 0.07) + 1) * 1.5;
+    return taste - (this.goal && this.goal.ref === e ? 3 : 0);
   }
 
   read(g, p, dt) {
@@ -117,7 +124,8 @@ class Bot {
         const d = D(colAt(e.x), clamp(fl(e.y / T), 0, H - 1));
         if (d < 0) continue;
         nearestPearl = Math.min(nearestPearl, d);
-        consider(colAt(e.x), fl(e.y / T), 'pearl', d + (others.includes(e) ? 8 : 0) + (cellWater(g, colAt(e.x), fl(e.y / T)) && p.o2 < 50 ? 10 : 0), e);
+        consider(colAt(e.x), fl(e.y / T), 'pearl', d + (others.includes(e) ? 8 : 0) + claimedBy(g, p, e) + (p.ctrl.bias ? p.ctrl.bias(e) : 0)
+          + (cellWater(g, colAt(e.x), fl(e.y / T)) && p.o2 < 50 ? 10 : 0), e);
       }
       const carried = g.players.reduce((a, q) => a + q.carry, 0);
       const wantBank = p.carry >= 3
@@ -180,4 +188,25 @@ class Bot {
     else if (p.inWater) { const dy = ty - p.cy; if (Math.abs(dy) > 4) inp.y = sgn(dy) * 0.7; }
     if (p.headUnder && p.o2 < 15) inp.y = -1;
   }
+}
+
+/* Is someone else clearly going for this pearl? A diver who is closer and heading
+   toward it (or right on top of it) "owns" it, so a sensible bot picks another one.
+   Co-op bots never fight a teammate for a pearl; in versus they only back off when
+   they would lose the race anyway. Returns extra path cost, in tiles. */
+function claimedBy(g, p, e) {
+  const dp = Math.hypot(e.x - p.cx, e.y - p.cy);
+  let cost = 0;
+  for (const q of g.players) {
+    if (q === p || q.stranded) continue;
+    const dx = e.x - q.cx, dy = e.y - q.cy, dq = Math.hypot(dx, dy) || 1;
+    if (dq > 260) continue;
+    const heading = (q.vx * dx + q.vy * dy) / dq; // speed toward the pearl
+    const going = dq < 40 || heading > 40;
+    if (!going) continue;
+    const friend = !rivals(g, p, q);
+    if (friend) cost = Math.max(cost, dq < dp + 60 ? 14 : 5);
+    else if (dq < dp - 20) cost = Math.max(cost, 9); // they'll get there first: not worth the race
+  }
+  return cost;
 }

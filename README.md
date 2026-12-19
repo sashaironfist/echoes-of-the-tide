@@ -130,6 +130,6 @@ Each system is a registry you can add to without touching the rest:
 | `js/net.js` | Online rooms, public room list, snapshots and prediction | Add fields to `hostSnapshot`/`applySnap` |
 | `js/audio.js` | Synthesized sound effects | Add to `SFX` |
 | `js/game.js` | Simulation: tide, water, physics, pearls, actions | |
-| `js/bot.js` | Grid path-finding bots | |
+| `js/bot.js` | Grid path-finding bots that skip pearls someone else is clearly heading for, each with its own small preferences | |
 | `js/render.js` | Canvas drawing, dungeon themes | Add a look to `THEMES` (tile style, backdrop, water colour) |
 | `js/ui.js` | Lobby, HUD, overlays, main loop | |

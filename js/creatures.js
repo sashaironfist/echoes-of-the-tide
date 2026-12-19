@@ -54,7 +54,8 @@ function placeCreatures(g) {
   const skill = CFG.botSkill;
   (CREATURE_SETS[lv.def.theme] || CREATURE_SETS.nave).forEach(([type, n], i) => {
     const def = CREATURES[type];
-    const pairs = Math.max(0, n + (skill === 2 && i === 0 ? 1 : 0) - (skill === 0 && n > 1 ? 1 : 0));
+    // Easy trims the crowd; Hard adds a pair of every kind, and one more of the first kind.
+    const pairs = Math.max(0, n + (skill === 2 ? 1 + (i === 0 ? 1 : 0) : 0) - (skill === 0 && n > 1 ? 1 : 0));
     for (let k = 0; k < pairs; k++) {
       const s = pick(def.move === 'walk' ? floor : water); if (!s) break;
       for (const c of [s.c, lv.W - 1 - s.c]) {
