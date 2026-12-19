@@ -273,7 +273,7 @@ function tick(dt) {
     g.countdown -= dt;
     const n = Math.ceil(g.countdown);
     if (n < g.lastCount && n > 0) { g.lastCount = n; sfx('count'); }
-    if (g.countdown <= 0) { g.state = 'play'; if (!g.demo) { banner(g, 'Dive!'); sfx('go'); } }
+    if (g.countdown <= 0) { g.state = 'play'; if (!g.demo) { banner(g, 'Go go go!'); sfx('go'); } }
     return;
   }
 

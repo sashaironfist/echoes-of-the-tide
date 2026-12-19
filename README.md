@@ -37,12 +37,12 @@ Each dungeon has its own look, and its own creatures when Creatures is on:
 |---|---|---|
 | The Drowned Nave | Mossy stone brick, ruined arches | Crabs, jellyfish |
 | The Twin Cisterns | Blue ceramic tiles, pipes | Eels, jellyfish |
-| The Sunken Spiral | Living coral, kelp forest | Jellyfish, crabs |
-| The Flooded Gallery | White marble, columns | Eels, crabs, jellyfish |
-| The Coral Shafts | Volcanic basalt, glowing cracks | Magma crabs, jellyfish |
+| The Sunken Spiral | A round coral cave, kelp forest | Jellyfish, crabs |
+| The Flooded Gallery | A marble palace with a stepped roof, standing in open sea | Eels, crabs, jellyfish |
+| The Coral Shafts | A volcano: jagged glowing walls, stalactites, a mound in the middle | Magma crabs, jellyfish |
 | The Sinking Galleon | Wooden planks, a curved hull with a breach, masts and sails | Sword pirates (they lunge), pirate gunners (slow shots you can dodge) |
 
-All are mirrored left to right, so versus is fair. The menu background shows whichever dungeon is picked.
+The Drowned Nave and The Twin Cisterns keep the classic rectangular room. All are mirrored left to right, so versus is fair. The menu background shows whichever dungeon is picked.
 
 ## Extras
 

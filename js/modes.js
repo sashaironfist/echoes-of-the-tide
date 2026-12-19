@@ -11,33 +11,33 @@
 const MODES = {
   coop: {
     name: 'Co-op',
-    blurb: 'Bank a shared quota of Echo Pearls before the clock runs out. Divers who run dry float helplessly until a teammate touches them or harpoons them back.',
+    blurb: 'Everyone chips in to one pearl quota. If you run out of air you just float there, sulking, until a friend bumps or harpoons you back.',
     canBump: false, respawn: false,
     setup(g) { g.quota = CFG.coopQuota(g.players.length); },
     onBank(g, p, n) { g.teamBank += n; },
     check(g) {
       if (g.teamBank >= g.quota)
-        return { win: true, title: 'Quota reached!', sub: `The crew banked ${g.teamBank} Echo Pearls with ${fmtTime(g.timeLeft)} to spare.` };
+        return { win: true, title: 'Haul secured!', sub: `${g.teamBank} pearls in the bank and ${fmtTime(g.timeLeft)} left on the clock. Not bad.` };
       if (g.players.every(p => p.stranded))
-        return { win: false, title: 'Out of air', sub: `Every diver ran dry with ${g.teamBank} of ${g.quota} pearls banked.` };
+        return { win: false, title: 'Glub.', sub: `Everybody ran out of air. You had ${g.teamBank} of ${g.quota} pearls.` };
     },
-    timeUp(g) { return { win: false, title: 'The tide wins', sub: `${g.teamBank} of ${g.quota} pearls banked before time ran out.` }; },
+    timeUp(g) { return { win: false, title: 'The tide wins this one', sub: `Time’s up at ${g.teamBank} of ${g.quota}. So close. Or not. Either way, again?` }; },
     status(g) { return { label: 'Team quota', value: `${g.teamBank} / ${g.quota}`, pct: g.teamBank / g.quota }; },
   },
 
   versus: {
     name: 'Versus',
-    blurb: `First diver to bank the target number of Echo Pearls (5 on Normal) wins. Bump rivals to knock pearls loose, and flip levers to shut gates in their way.`,
+    blurb: `Every diver for themselves. First to bank enough pearls wins (5 on Normal). Bump people to shake pearls loose and slam gates in their faces.`,
     canBump: true, respawn: true,
     setup(g) { g.target = CFG.versusTarget; },
     onBank() {},
     check(g) {
       const w = g.players.find(p => p.banked >= g.target);
-      if (w) return { winner: w, title: `${w.name} wins!`, sub: `First to bank ${g.target} Echo Pearls.` };
+      if (w) return { winner: w, title: `${w.name} wins!`, sub: `${g.target} pearls banked first. Gloat responsibly.` };
     },
     timeUp(g) {
       const s = [...g.players].sort((a, b) => b.banked - a.banked);
-      if (s.length > 1 && s[0].banked === s[1].banked) return { title: 'Dead heat', sub: `Time ran out with the lead tied at ${s[0].banked}.` };
+      if (s.length > 1 && s[0].banked === s[1].banked) return { title: 'Tie!', sub: `Time ran out with the lead tied at ${s[0].banked}.` };
       return { winner: s[0], title: `${s[0].name} wins!`, sub: `Most pearls banked when time ran out (${s[0].banked}).` };
     },
     status(g) {

@@ -9,15 +9,15 @@
 <meta name="description" content="A fast 2D multiplayer puzzle-action game: mechanical divers race a shifting tide through a sunken dungeon to bank glowing Echo Pearls before their oxygen runs out. Play solo, on one screen, or online with friends.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=202612191343">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=202612191355">
 </head>
 <body class="demo">
 <section class="top">
   <div class="head wrap">
     <div>
       <h1>Echoes of the Tide</h1>
-      <p>Mechanical divers, one shared tide, a few minutes of air to spare. Grab Echo Pearls in the flooded depths and bank them on dry ledges before you run out of oxygen. Play solo, on one screen, or online with friends.</p>
+      <p>Clunky brass divers, one stubborn tide, and never quite enough air. Pinch the glowing pearls from the deep and get them home before your tank wheezes out.</p>
     </div>
   </div>
 
@@ -41,27 +41,27 @@
         <div id="lobby" class="ov">
           <!-- home -->
           <div class="panel" id="scrHome">
-            <h2>Choose your dive</h2>
+            <h2>Suit up</h2>
             <div class="me">
-              <label for="nameIn">Your name</label>
+              <label for="nameIn">Name</label>
               <input id="nameIn" maxlength="14" autocomplete="nickname" placeholder="Diver">
-              <span class="lbl">Your role</span>
+              <span class="lbl">Gadget</span>
               <div class="seg" id="roleSeg"></div>
               <span class="lbl">Difficulty</span>
               <div class="seg" id="diffSeg"></div>
-              <span class="lbl">Dungeon</span>
+              <span class="lbl">Wreck site</span>
               <div class="seg" id="hLevelSeg"></div>
-              <span class="lbl">Extras</span>
+              <span class="lbl">Trouble</span>
               <div class="seg" id="hExtras"></div>
             </div>
             <p id="diffBlurb" class="blurb"></p>
             <div class="menu">
-              <button id="soloBtn" class="big go" type="button"><b>Solo dive</b><small>Just you against the tide: bank the quota alone</small></button>
-              <button id="soloBotsBtn" class="big" type="button"><b>Solo vs bots</b><small>Versus: race three bots to bank pearls first</small></button>
-              <button id="localBtn" class="big" type="button"><b>Same screen</b><small>2–4 players on one keyboard or gamepads</small></button>
-              <button id="onlineBtn" class="big" type="button"><b>Online</b><small>Public or private rooms with friends</small></button>
+              <button id="soloBtn" class="big go" type="button"><b>Dive alone</b><small>You, a quota, and the tide</small></button>
+              <button id="soloBotsBtn" class="big" type="button"><b>Race the bots</b><small>Three greedy robots want your pearls</small></button>
+              <button id="localBtn" class="big" type="button"><b>Couch dive</b><small>2–4 of you, one keyboard and some pads</small></button>
+              <button id="onlineBtn" class="big" type="button"><b>Online</b><small>Open a room or join a friend’s</small></button>
             </div>
-            <div class="actions"><button id="helpBtn" class="btn" type="button">How to play</button></div>
+            <div class="actions"><button id="helpBtn" class="btn" type="button">How does this work?</button></div>
           </div>
 
           <!-- how to play: the page's guide section is moved in here by ui.js -->
@@ -72,23 +72,23 @@
 
           <!-- same-screen setup -->
           <div class="panel hide" id="scrLocal">
-            <h2>Same-screen dive</h2>
+            <h2>Couch dive</h2>
             <div class="row"><span>Mode</span><div class="seg" id="modeSeg"></div></div>
             <p id="modeBlurb" class="blurb"></p>
             <div class="row"><span>Match</span><div class="seg" id="lenSeg"></div></div>
-            <div class="row"><span>Dungeon</span><div class="seg" id="levelSeg"></div></div>
+            <div class="row"><span>Wreck</span><div class="seg" id="levelSeg"></div></div>
             <div class="row"><span>Difficulty</span><div class="seg" id="lDiffSeg"></div></div>
-            <div class="row"><span>Extras</span><div class="seg" id="lExtras"></div></div>
+            <div class="row"><span>Trouble</span><div class="seg" id="lExtras"></div></div>
             <div id="slots"></div>
-            <div class="actions"><button id="startBtn" class="btn go" type="button">Dive in</button><button class="btn back" type="button">Back</button><p id="lobbyNote" class="note"></p></div>
+            <div class="actions"><button id="startBtn" class="btn go" type="button">Down we go</button><button class="btn back" type="button">Back</button><p id="lobbyNote" class="note"></p></div>
           </div>
 
           <!-- online: host or find a room -->
           <div class="panel hide" id="scrOnline">
             <h2>Play online</h2>
             <div class="menu two">
-              <button id="hostPubBtn" class="big go" type="button"><b>Host a public room</b><small>Anyone can find it in the list below</small></button>
-              <button id="hostPrivBtn" class="big" type="button"><b>Host a private room</b><small>Only people with the code or link can join</small></button>
+              <button id="hostPubBtn" class="big go" type="button"><b>Open a public room</b><small>Strangers welcome, it shows up below</small></button>
+              <button id="hostPrivBtn" class="big" type="button"><b>Open a private room</b><small>Friends only, you send them the code</small></button>
             </div>
             <form id="joinForm" class="join">
               <label for="codeIn">Room code</label>
@@ -102,8 +102,8 @@
 
           <!-- custom difficulty -->
           <div class="panel hide" id="scrCustom">
-            <h2>Custom rules</h2>
-            <p class="blurb">Set your own dive. These rules are used whenever Difficulty is set to Custom, and an online host's rules apply to everyone in the room.</p>
+            <h2>House rules</h2>
+            <p class="blurb">Tweak anything you like. These kick in whenever Difficulty is on Custom. Online, whatever the host picked goes for everybody.</p>
             <div id="customFields" class="fields"></div>
             <div class="actions"><button id="customDone" class="btn go" type="button">Done</button><button id="customReset" class="btn" type="button">Reset to Normal</button></div>
           </div>
@@ -117,20 +117,20 @@
             </div>
             <div class="row"><span>Mode</span><div class="seg" id="rModeSeg"></div></div>
             <div class="row"><span>Match</span><div class="seg" id="rLenSeg"></div></div>
-            <div class="row"><span>Dungeon</span><div class="seg" id="rLevelSeg"></div></div>
+            <div class="row"><span>Wreck</span><div class="seg" id="rLevelSeg"></div></div>
             <div class="row"><span>Difficulty</span><div class="seg" id="rDiffSeg"></div></div>
-            <div class="row"><span>Extras</span><div class="seg" id="rExtras"></div></div>
+            <div class="row"><span>Trouble</span><div class="seg" id="rExtras"></div></div>
             <p id="rDiffNote" class="note"></p>
             <div id="roomSeats"></div>
-            <div class="actions"><button id="roomStart" class="btn go" type="button">Start dive</button><button id="leaveBtn" class="btn" type="button">Leave room</button><p id="roomNote" class="note"></p></div>
+            <div class="actions"><button id="roomStart" class="btn go" type="button">Everyone in!</button><button id="leaveBtn" class="btn" type="button">Leave room</button><p id="roomNote" class="note"></p></div>
           </div>
         </div>
 
         <div id="pause" class="ov hide">
           <div class="panel small">
-            <h2 id="pauseTitle">Paused</h2>
+            <h2 id="pauseTitle">Holding breath…</h2>
             <p id="pauseNote" class="blurb hide">The dive keeps going for everyone else while this menu is open.</p>
-            <div class="actions"><button id="resumeBtn" class="btn go" type="button">Resume</button><button id="quitBtn" class="btn" type="button">Quit to menu</button></div>
+            <div class="actions"><button id="resumeBtn" class="btn go" type="button">Back in</button><button id="quitBtn" class="btn" type="button">Surface for good</button></div>
           </div>
         </div>
 
@@ -139,7 +139,7 @@
             <h2 id="endTitle"></h2>
             <p id="endSub" class="blurb"></p>
             <table class="results"><thead><tr><th>Diver</th><th>Banked</th><th>Grabbed</th><th>Rescues</th></tr></thead><tbody id="endRows"></tbody></table>
-            <div class="actions"><button id="againBtn" class="btn go" type="button">Dive again</button><button id="lobbyBtn" class="btn" type="button">Main menu</button><p id="endNote" class="note"></p></div>
+            <div class="actions"><button id="againBtn" class="btn go" type="button">Again!</button><button id="lobbyBtn" class="btn" type="button">Main menu</button><p id="endNote" class="note"></p></div>
           </div>
         </div>
 
@@ -160,8 +160,8 @@
       </div>
     </div>
     <div id="rotate" class="hide" role="status">
-      <p><b>Turn your phone sideways</b> for a bigger view of the dungeon.</p>
-      <button id="rotateOk" class="btn" type="button">Play upright</button>
+      <p><b>Tip your phone sideways.</b> The wreck is wide and you’ll see a lot more of it.</p>
+      <button id="rotateOk" class="btn" type="button">Nah, I’m fine</button>
     </div>
   </div>
 </section>
@@ -201,17 +201,17 @@
   </div>
 </section>
 
-<script src="js/config.js?v=202612191343"></script>
-<script src="js/levels.js?v=202612191343"></script>
-<script src="js/audio.js?v=202612191343"></script>
-<script src="js/input.js?v=202612191343"></script>
-<script src="js/creatures.js?v=202612191343"></script>
-<script src="js/game.js?v=202612191343"></script>
-<script src="js/roles.js?v=202612191343"></script>
-<script src="js/modes.js?v=202612191343"></script>
-<script src="js/bot.js?v=202612191343"></script>
-<script src="js/render.js?v=202612191343"></script>
-<script src="js/net.js?v=202612191343"></script>
-<script src="js/ui.js?v=202612191343"></script>
+<script src="js/config.js?v=202612191355"></script>
+<script src="js/levels.js?v=202612191355"></script>
+<script src="js/audio.js?v=202612191355"></script>
+<script src="js/input.js?v=202612191355"></script>
+<script src="js/creatures.js?v=202612191355"></script>
+<script src="js/game.js?v=202612191355"></script>
+<script src="js/roles.js?v=202612191355"></script>
+<script src="js/modes.js?v=202612191355"></script>
+<script src="js/bot.js?v=202612191355"></script>
+<script src="js/render.js?v=202612191355"></script>
+<script src="js/net.js?v=202612191355"></script>
+<script src="js/ui.js?v=202612191355"></script>
 </body>
 </html>

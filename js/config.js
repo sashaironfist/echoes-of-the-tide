@@ -46,15 +46,15 @@ const CFG_BASE = { ...CFG };
    To add a preset, add an entry; every menu picks it up. */
 const DIFFICULTIES = {
   easy: {
-    name: 'Easy', blurb: 'Air lasts longer, the tide turns slowly, pearls are plentiful, quotas are smaller and bots are gentle.',
+    name: 'Easy', blurb: 'Big lungs, a lazy tide, pearls everywhere. Good for a first dive or a chill one.',
     o2Drain: 5, tideInterval: 20, pearlInterval: 5.5, pearlExtra: 1, quotaScale: 0.75, versusTarget: 4, cdScale: 0.75, botSkill: 0, floodScale: 0.6,
   },
-  normal: { name: 'Normal', blurb: 'The standard dive.' },
+  normal: { name: 'Normal', blurb: 'How it’s meant to be played.' },
   hard: {
-    name: 'Hard', blurb: 'Air runs out fast, the tide turns quickly, pearls are scarce, quotas are bigger and bots are sharp.',
+    name: 'Hard', blurb: 'Your tank leaks, the tide is moody and the bots have been practising.',
     o2Drain: 10.5, tideInterval: 10, pearlInterval: 9.5, pearlExtra: -1, quotaScale: 1.25, versusTarget: 6, cdScale: 1.25, botSkill: 2, floodScale: 1.15,
   },
-  custom: { name: 'Custom', blurb: 'Your own rules: set them with Edit custom rules.' },
+  custom: { name: 'Custom', blurb: 'Your house rules. Change them under “Edit custom rules…”.' },
 };
 
 /* Fields the custom-difficulty editor shows, with their allowed ranges. */

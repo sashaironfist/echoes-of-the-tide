@@ -31,15 +31,15 @@ const THEMES = {
     ledge: ['#5d6d7a', '#8fa3b3', '#36424c'], ladder: ['#8b98a3', '#b7c4ce'], water: ['rgba(60,130,210,0.30)', 'rgba(5,20,60,0.58)'], edge: 'rgba(200,230,255,0.75)',
   },
   spiral: { // living coral cave
-    bg: ['#2a3f4e', '#1a2c3a', '#0b141c'], tile: 'coral', rock: ['#7a4a5a', '#5a3042'], top: ['#ff8fa3', '#ffc2cc'], deco: 'kelp',
+    bg: ['#2a3f4e', '#1a2c3a', '#0b141c'], tile: 'coral', outside: ['#4a2636', '#5c3044'], rock: ['#7a4a5a', '#5a3042'], top: ['#ff8fa3', '#ffc2cc'], deco: 'kelp',
     ledge: ['#a85a6e', '#e08aa0', '#6a3040'], ladder: ['#4f8f6f', '#7cc39b'], water: ['rgba(40,170,150,0.28)', 'rgba(5,40,45,0.55)'], edge: 'rgba(200,255,235,0.7)',
   },
   gallery: { // drowned marble palace
-    bg: ['#2b4f55', '#173338', '#081a1d'], tile: 'marble', rock: ['#c9cfc8', '#9aa39b'], top: ['#e9ede6', '#ffffff'], deco: 'columns',
+    bg: ['#2b4f55', '#173338', '#081a1d'], tile: 'marble', outside: ['#0b2228', '#0f2b33'], rock: ['#c9cfc8', '#9aa39b'], top: ['#e9ede6', '#ffffff'], deco: 'columns',
     ledge: ['#b8a27a', '#e0cfa4', '#7a6a4a'], ladder: ['#c8b07a', '#efdcaa'], water: ['rgba(40,200,200,0.26)', 'rgba(5,50,60,0.52)'], edge: 'rgba(220,255,255,0.8)',
   },
   shafts: { // volcanic vents
-    bg: ['#2c2324', '#1a1416', '#0a0708'], tile: 'basalt', rock: ['#2f2b2e', '#1c191b'], top: ['#ff7b3a', '#ffb066'], deco: 'embers',
+    bg: ['#2c2324', '#1a1416', '#0a0708'], tile: 'basalt', outside: ['#2a201e', '#3a2b26'], rock: ['#2f2b2e', '#1c191b'], top: ['#ff7b3a', '#ffb066'], deco: 'embers',
     ledge: ['#4a3b33', '#6d5649', '#2a201b'], ladder: ['#6a6a6a', '#9a9a9a'], water: ['rgba(90,120,140,0.30)', 'rgba(10,10,25,0.6)'], edge: 'rgba(255,210,170,0.7)',
   },
   wreck: { // sinking pirate galleon
@@ -180,7 +180,20 @@ function renderStatic(lv) {
   const solid = (cc, rr) => cc < 0 || rr < 0 || cc >= lv.W || rr >= lv.H || (lv.tile[rr * lv.W + cc] === TILE.ROCK && !lv.outside[rr * lv.W + cc]);
   for (let r = 0; r < lv.H; r++) for (let c = 0; c < lv.W; c++) {
     const i = r * lv.W + c, k = lv.tile[i], x = c * T, y = r * T;
-    if (lv.outside[i]) continue; // open sea: the backdrop shows through
+    if (lv.outside[i]) {
+      if (th.outside) { // solid bedrock beyond the walls (caves, volcanoes)
+        t.fillStyle = th.outside[0]; t.fillRect(x, y, T, T);
+        t.fillStyle = th.outside[1]; for (let s = 0; s < 3; s++) { t.beginPath(); t.arc(x + R() * T, y + R() * T, 2 + R() * 5, 0, 7); t.fill(); }
+        // lit rim where the bedrock meets open cave
+        const open = (cc, rr) => cc >= 0 && rr >= 0 && cc < lv.W && rr < lv.H && !lv.outside[rr * lv.W + cc] && lv.tile[rr * lv.W + cc] !== TILE.ROCK;
+        t.fillStyle = th.top[0];
+        if (open(c + 1, r)) t.fillRect(x + T - 3, y, 3, T);
+        if (open(c - 1, r)) t.fillRect(x, y, 3, T);
+        if (open(c, r + 1)) t.fillRect(x, y + T - 3, T, 3);
+        if (open(c, r - 1)) t.fillRect(x, y, T, 3);
+      }
+      continue; // otherwise open sea: the backdrop shows through
+    }
     if (k === TILE.ROCK) {
       style(t, x, y, c, r, th, R);
       if (!solid(c, r - 1) && !(r > 0 && lv.outside[i - lv.W])) { // lit top edge with growth
@@ -192,7 +205,7 @@ function renderStatic(lv) {
       // outer hull edge: dark tarred outline facing the sea
       for (const [dc, dr, fx, fy, fw, fh] of [[-1, 0, 0, 0, 3, T], [1, 0, T - 3, 0, 3, T], [0, 1, 0, T - 3, T, 3]]) {
         const cc = c + dc, rr = r + dr;
-        if (cc >= 0 && rr >= 0 && cc < lv.W && rr < lv.H && lv.outside[rr * lv.W + cc]) { t.fillStyle = '#1e140b'; t.fillRect(x + fx, y + fy, fw, fh); }
+        if (cc >= 0 && rr >= 0 && cc < lv.W && rr < lv.H && lv.outside[rr * lv.W + cc]) { t.fillStyle = th.outside ? 'rgba(0,0,0,0.45)' : '#1e140b'; t.fillRect(x + fx, y + fy, fw, fh); }
       }
     } else if (k === TILE.LEDGE) {
       t.fillStyle = th.ledge[0]; t.fillRect(x, y, T, 7);
@@ -288,7 +301,7 @@ function surfacePoints(g) {
 
 function drawTierMarks(g) {
   const lv = g.lv;
-  ctx.font = '600 10px "Chakra Petch", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.font = '600 10px "Lilita One", sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   for (let L = lv.minLevel; L <= lv.maxLevel; L++) {
     const y = levelY(L), on = L === g.level, next = L === g.level + g.tideDir;
     ctx.fillStyle = on ? '#bffcf2' : next ? 'rgba(255,210,63,0.9)' : 'rgba(190,255,248,0.35)';
@@ -323,7 +336,7 @@ function drawZones(g) {
 }
 
 function label(txt, x, y, col = 'rgba(230,250,245,0.75)') {
-  ctx.font = '600 10px "Chakra Petch", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.font = '600 10px "Lilita One", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = col; ctx.fillText(txt, x, y);
 }
 
@@ -452,7 +465,7 @@ function drawDiver(g, p) {
 
 function drawTag(g, p) {
   const x = p.cx, y = p.y - 7;
-  ctx.font = '700 10px "Chakra Petch", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.font = '700 10px "Lilita One", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = p.color; ctx.fillText(p.name, x, y - 5);
   if (p.o2 < CFG.o2Max && !p.stranded) {
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x - 12, y - 2, 24, 3.5);
@@ -461,7 +474,7 @@ function drawTag(g, p) {
   }
   if (!p.bot && !p.stranded && p.ctx.k !== 'gadget') {
     const t = { lever: 'Flip', grab: 'Grab', bump: 'Bump' }[p.ctx.k];
-    ctx.font = '600 9px "Chakra Petch", sans-serif'; ctx.fillStyle = '#ffffff'; ctx.fillText(t, x, y - 16);
+    ctx.font = '600 9px "Lilita One", sans-serif'; ctx.fillStyle = '#ffffff'; ctx.fillText(t, x, y - 16);
   }
 }
 
@@ -475,7 +488,7 @@ function drawParts(g) {
 }
 
 function drawTexts(g) {
-  ctx.font = '700 11px "Chakra Petch", sans-serif'; ctx.textAlign = 'center';
+  ctx.font = '700 11px "Lilita One", sans-serif'; ctx.textAlign = 'center';
   for (const t of g.texts) {
     ctx.globalAlpha = Math.min(1, t.t * 1.5);
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillText(t.txt, t.x + 1, t.y + 1);
@@ -490,14 +503,14 @@ function drawBanner(g) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (g.state === 'countdown') {
     const n = Math.ceil(g.countdown), f = g.countdown % 1;
-    ctx.font = '700 72px "Chakra Petch", sans-serif';
+    ctx.font = '700 72px "Lilita One", sans-serif';
     ctx.globalAlpha = 0.4 + f * 0.6; ctx.fillStyle = '#f2fbf8'; ctx.fillText(String(n), cx, cy); ctx.globalAlpha = 1;
     return;
   }
   const b = g.banner; if (!b) return;
   ctx.globalAlpha = Math.min(1, b.t * 2);
-  ctx.font = '700 38px "Chakra Petch", sans-serif'; ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillText(b.txt, cx + 2, cy + 2);
+  ctx.font = '700 38px "Lilita One", sans-serif'; ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillText(b.txt, cx + 2, cy + 2);
   ctx.fillStyle = '#f2fbf8'; ctx.fillText(b.txt, cx, cy);
-  if (b.sub) { ctx.font = '600 15px "Chakra Petch", sans-serif'; ctx.fillStyle = '#bffcf2'; ctx.fillText(b.sub, cx, cy + 32); }
+  if (b.sub) { ctx.font = '600 15px "Lilita One", sans-serif'; ctx.fillStyle = '#bffcf2'; ctx.fillText(b.sub, cx, cy + 32); }
   ctx.globalAlpha = 1;
 }
